@@ -1,0 +1,6 @@
+- insert:
+    - id: audio-converter
+      name: dsh-audio-converter
+      config:
+        autoStartQQMusic: true
+        authWaitMs: 30000

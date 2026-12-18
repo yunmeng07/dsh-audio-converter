@@ -1,0 +1,36 @@
+# Changelog
+
+All notable changes to this plugin are documented here.
+
+## [1.1.0] - 2026-12-18
+
+### Added
+
+- NetEase Cloud Music `.ncm` decryption (AES-protected stream key + 256-byte keystream).
+- Kugou Music `.kgm` / `.kgma` / `.vpr` decryption for encryption versions 1–4:
+  T2, T3, and public-key table schemes, with VPR post-mask.
+- Kuwo Music `.kwm` decryption for magic-header key files and the legacy recovered-key layout.
+- Bundled Kugou public-key asset (Brotli-compressed) and support for multi-dot names such as `.kgm.flac` / `.vpr.flac`.
+- Tests for NCM, KGM/KGMA/VPR, and KWM fixtures; GitHub-ready READMEs, CI, release workflow, issue template, security and contributing notes.
+
+### Known limitations
+
+- Kugou KGG / encryption version 5 requires the Kugou client key database and is not decrypted offline.
+- QQ Music musicex key retrieval remains Windows-only.
+
+## [1.0.0] - 2026-12-18
+
+### Added
+
+- DeepSeek Harness bundle with a sidebar **Audio converter** page and the
+  `convert_encrypted_audio` agent tool.
+- QQ Music musicex/QMC2 (`.mflac`, `.mgg`, `.mmp4`), legacy QTag / QMC2-v1,
+  and QMC1 (`.qmc*`) decryption.
+- Output formats: MP3, FLAC, WAV, M4A, OGG, and decrypt-only original codec.
+- Automatic ekey retrieval on Windows by scanning a logged-in QQ Music client
+  and calling QQ Music's `GetEVkey` API, with optional `DSH_QQMUSIC_EKEY`
+  fallback.
+- Full FFmpeg decode verification, atomic output writes, no-overwrite naming,
+  in-page preview with Range support, and cancellation.
+- Portable tests, CI, release packaging with bundled FFmpeg, bilingual README,
+  and security notes.

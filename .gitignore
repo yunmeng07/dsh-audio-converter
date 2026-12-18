@@ -1,0 +1,33 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tgz
+*.zip
+
+# Local FFmpeg binary (run scripts/fetch-ffmpeg.ps1; releases include it)
+bin/ffmpeg.exe
+bin/ffmpeg
+bin/ffmpeg.exe.README
+
+# Local test and runtime output
+test-output/
+coverage/
+*.log
+.DS_Store
+Thumbs.db
+
+# Never commit music files or extracted keys
+*.mflac
+*.mflac0
+*.mflach
+*.mgg
+*.mgg0
+*.mgg1
+*.mggl
+*.mmp4
+*.qmc0
+*.qmc2
+*.qmc3
+*.qmcogg
+*.qmcflac
+*.ekey

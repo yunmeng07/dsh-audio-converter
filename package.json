@@ -1,0 +1,79 @@
+{
+  "name": "dsh-audio-converter",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Decrypt QQ Music, NetEase Cloud Music, Kugou Music, and Kuwo Music encrypted audio and convert it into playable MP3, FLAC, WAV, M4A, OGG or the original codec, with an in-app converter page and agent tool.",
+  "license": "MIT",
+  "author": "Ji",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yunmeng07/dsh-audio-converter.git"
+  },
+  "homepage": "https://github.com/yunmeng07/dsh-audio-converter#readme",
+  "bugs": {
+    "url": "https://github.com/yunmeng07/dsh-audio-converter/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "qqmusic",
+    "netease-cloud-music",
+    "ncm",
+    "kugou",
+    "kgm",
+    "kuwo",
+    "kwm",
+    "audio-converter",
+    "mp3",
+    "flac"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/client.test.mjs test/formats.test.mjs test/integration.test.mjs test/pipeline-formats.test.mjs test/qmc.test.mjs",
+    "fetch:ffmpeg": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-ffmpeg.ps1",
+    "pack:release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-release.ps1"
+  },
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "scripts",
+    "bin",
+    "locale/*.json",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-layout"
+      ]
+    }
+  }
+}

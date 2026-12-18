@@ -1,0 +1,186 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { runConversion } from '../lib/convert.js';
+import { resolveFfmpeg } from '../lib/ffmpeg.js';
+import { runProcess } from '../lib/process.js';
+import { buildNcmKeystream } from '../lib/ncm.js';
+import {
+  loadKugouPublicKey,
+  MEND_TABLE,
+  scramble,
+  KGM_HEADER_LEN,
+  KGM_BLOCK,
+  KGM_PHASE_PERIOD,
+} from '../lib/kgm.js';
+import { deriveKwmMask, KWM_HEADER_LEN } from '../lib/kwm.js';
+import { KGM_MAGIC, VPR_MAGIC, KWM_MAGIC_1, NCM_MAGIC } from '../lib/magic.js';
+
+const ffmpeg = resolveFfmpeg('');
+const probe = spawnSync(ffmpeg, ['-version'], { stdio: 'ignore' });
+const ffmpegAvailable = !probe.error && probe.status === 0;
+
+function makeWav({ seconds = 0.3, sampleRate = 8000, frequency = 440 } = {}) {
+  const sampleCount = Math.floor(seconds * sampleRate);
+  const data = Buffer.alloc(sampleCount * 2);
+  for (let i = 0; i < sampleCount; i++) {
+    data.writeInt16LE(Math.round(0.2 * 32767 * Math.sin((2 * Math.PI * frequency * i) / sampleRate)), i * 2);
+  }
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0, 'ascii');
+  header.writeUInt32LE(36 + data.length, 4);
+  header.write('WAVE', 8, 'ascii');
+  header.write('fmt ', 12, 'ascii');
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36, 'ascii');
+  header.writeUInt32LE(data.length, 40);
+  return Buffer.concat([header, data]);
+}
+
+const sha256 = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');
+
+test('runConversion pipeline decrypts NCM, KGM, VPR, and KWM fixtures', {
+  skip: ffmpegAvailable ? false : 'FFmpeg not available; run scripts/fetch-ffmpeg.ps1 or install ffmpeg',
+}, async () => {
+  const testRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-output');
+  await fs.mkdir(testRoot, { recursive: true });
+  const tmp = await fs.mkdtemp(path.join(testRoot, 'formats-'));
+  try {
+    const wavPath = path.join(tmp, 'fixture.wav');
+    const flacPath = path.join(tmp, 'fixture.flac');
+    await fs.writeFile(wavPath, makeWav());
+    const encoded = await runProcess(ffmpeg, [
+      '-y', '-hide_banner', '-loglevel', 'error', '-i', wavPath, '-c:a', 'flac', flacPath,
+    ], { timeoutMs: 60000 });
+    assert.equal(encoded.code, 0);
+    const plainFlac = await fs.readFile(flacPath);
+    const originalHash = sha256(plainFlac);
+    const fixtures = [];
+    const outDir = path.join(tmp, 'out');
+
+    // NetEase NCM
+    const ncmAudioKey = crypto.createHash('sha512').update('pipeline-ncm').digest();
+    const coreKey = Buffer.from('687A4852416D736F356B496E62617857', 'hex');
+    const aes = crypto.createCipheriv('aes-128-ecb', coreKey, null);
+    const ncmKeyCipher = Buffer.concat([
+      aes.update(Buffer.concat([Buffer.from('neteasecloudmusic', 'ascii'), ncmAudioKey])),
+      aes.final(),
+    ]);
+    for (let i = 0; i < ncmKeyCipher.length; i++) ncmKeyCipher[i] ^= 0x64;
+    const ncmStream = buildNcmKeystream(ncmAudioKey);
+    const ncmAudio = Buffer.allocUnsafe(plainFlac.length);
+    for (let i = 0; i < plainFlac.length; i++) ncmAudio[i] = plainFlac[i] ^ ncmStream[i & 0xff];
+    const ncmPrefix = Buffer.alloc(10);
+    NCM_MAGIC.copy(ncmPrefix, 0);
+    const ncmKeyLen = Buffer.alloc(4);
+    ncmKeyLen.writeUInt32LE(ncmKeyCipher.length, 0);
+    const ncmZero4 = Buffer.alloc(4);
+    const ncmPath = path.join(tmp, 'sample.ncm');
+    await fs.writeFile(ncmPath, Buffer.concat([
+      ncmPrefix, ncmKeyLen, ncmKeyCipher, ncmZero4, Buffer.alloc(5), ncmZero4, ncmZero4, ncmAudio,
+    ]));
+    fixtures.push({ name: 'NCM', path: ncmPath });
+
+    // Kugou KGM / VPR
+    const publicKey = loadKugouPublicKey();
+    const vprMask = [0x25, 0xdf, 0xe8, 0xa6, 0x75, 0x1e, 0x75, 0x0e, 0x2f, 0x80, 0xf3, 0x2d, 0xb8, 0xb6, 0xe3, 0x11, 0x00];
+    const kgmTestKey = Buffer.from(Array.from({ length: 16 }, (_, i) => (i * 17 + 3) & 0xff));
+    const ownKey = Buffer.concat([kgmTestKey, Buffer.from([0])]);
+    const blockCount = Math.ceil(plainFlac.length / KGM_BLOCK);
+    for (const [name, magic, isVpr] of [['KGM', KGM_MAGIC, false], ['VPR', VPR_MAGIC, true]]) {
+      const encrypted = Buffer.allocUnsafe(plainFlac.length);
+      for (let blockIndex = 0; blockIndex < blockCount; blockIndex++) {
+        const base = (blockIndex % KGM_PHASE_PERIOD) * KGM_BLOCK;
+        const pubValue = publicKey[blockIndex];
+        const start = blockIndex * KGM_BLOCK;
+        const end = Math.min(start + KGM_BLOCK, plainFlac.length);
+        for (let off = start; off < end; off++) {
+          const col = off - start;
+          const n = base + col;
+          const xormask = scramble(pubValue ^ MEND_TABLE[n % MEND_TABLE.length]);
+          const postMask = isVpr ? vprMask[off % 17] : 0;
+          encrypted[off] = scramble(plainFlac[off] ^ xormask ^ postMask) ^ ownKey[n % 17];
+        }
+      }
+      const header = Buffer.alloc(KGM_HEADER_LEN);
+      magic.copy(header, 0);
+      header.writeUInt32LE(KGM_HEADER_LEN, 0x10);
+      header.writeUInt32LE(4, 0x14);
+      kgmTestKey.copy(header, 0x1c);
+      const file = path.join(tmp, `sample.${isVpr ? 'vpr' : 'kgm'}`);
+      await fs.writeFile(file, Buffer.concat([header, encrypted]));
+      fixtures.push({ name, path: file });
+    }
+
+    // Kuwo KWM (magic-header key layout)
+    const kwmHeader = Buffer.alloc(KWM_HEADER_LEN);
+    KWM_MAGIC_1.copy(kwmHeader, 0);
+    kwmHeader.writeBigUInt64LE(1234567890123n, 0x18);
+    const kwmMask = deriveKwmMask(kwmHeader);
+    const kwmAudio = Buffer.allocUnsafe(plainFlac.length);
+    for (let i = 0; i < plainFlac.length; i++) kwmAudio[i] = plainFlac[i] ^ kwmMask[i & 31];
+    const kwmPath = path.join(tmp, 'sample.kwm');
+    await fs.writeFile(kwmPath, Buffer.concat([kwmHeader, kwmAudio]));
+    fixtures.push({ name: 'KWM', path: kwmPath });
+
+    for (const fixture of fixtures) {
+      const outcome = await runConversion({
+        input: fixture.path,
+        output_format: 'original',
+        output_dir: outDir,
+      }, { config: {} });
+      assert.equal(outcome.ok, true, `${fixture.name} pipeline`);
+      const result = outcome.results[0];
+      assert.equal(result.verified, true);
+      assert.equal(result.sourceFormat, 'flac');
+      assert.equal(sha256(await fs.readFile(result.output)), originalHash);
+
+      // Ordinary input/output conversion still works through the same pipeline.
+      const mp3 = await runConversion({
+        input: fixture.path,
+        output_format: 'mp3',
+        output_dir: outDir,
+        bitrate_kbps: 128,
+      }, { config: {} });
+      assert.equal(mp3.ok, true, `${fixture.name} -> mp3`);
+      assert.equal(mp3.results[0].verified, true);
+    }
+
+    // Mixed-format batch: a folder is the batch input, ordinary audio files in
+    // the same folder are ignored, and every encrypted file gets the same
+    // selected output format.
+    const batchDir = path.join(tmp, 'batch');
+    const batchOut = path.join(tmp, 'batch-out');
+    await fs.mkdir(batchDir, { recursive: true });
+    for (const fixture of fixtures) {
+      const extension = fixture.path.slice(fixture.path.lastIndexOf('.'));
+      await fs.copyFile(fixture.path, path.join(batchDir, `${fixture.name.toLowerCase()}${extension}`));
+    }
+    await fs.copyFile(wavPath, path.join(batchDir, 'ordinary-audio.wav'));
+    const batch = await runConversion({
+      input: batchDir,
+      output_format: 'mp3',
+      output_dir: batchOut,
+      bitrate_kbps: 128,
+    }, { config: {} });
+    assert.equal(batch.ok, true);
+    assert.equal(batch.results.length, 4);
+    assert.equal(batch.successCount, 4);
+    assert.equal(batch.results.some((r) => r.input.endsWith('ordinary-audio.wav')), false);
+    assert.equal(batch.results.every((r) => r.verified), true);
+    const batchOutputs = (await fs.readdir(batchOut)).filter((name) => name.endsWith('.mp3'));
+    assert.equal(batchOutputs.length, 4);
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});
