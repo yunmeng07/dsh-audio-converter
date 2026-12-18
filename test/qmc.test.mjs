@@ -159,3 +159,49 @@ test('inspectEncryptedInput classifies QQ Music, NetEase, Kugou, and Kuwo layout
     await fs.rm(dir, { recursive: true, force: true });
   }
 });
+
+test('classifies UC, Xiami, Ximalaya, Migu, JOOX, and additional QQ extensions', async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'dsh-audio-extra-'));
+  try {
+    const cases = [
+      ['song.uc', Buffer.alloc(64), 'uc'],
+      ['song.x2m', Buffer.alloc(2048), 'x2m'],
+      ['song.x3m', Buffer.alloc(2048), 'x3m'],
+      ['song.mg3d', Buffer.alloc(4096), 'mg3d'],
+      ['song.qmc4', Buffer.alloc(1024), 'qmc1'],
+      ['song.qmc6', Buffer.alloc(1024), 'qmc1'],
+      ['song.qmc8', Buffer.alloc(1024), 'qmc1'],
+      ['song.tkm', Buffer.alloc(1024), 'qmc1'],
+    ];
+    for (const [name, data, expectedType] of cases) {
+      const filePath = path.join(dir, name);
+      await fs.writeFile(filePath, data);
+      const classification = inspectEncryptedInput(filePath);
+      assert.equal(classification.type, expectedType, name);
+    }
+
+    const xiami = Buffer.alloc(64);
+    Buffer.from('ifmtFLAC', 'ascii').copy(xiami, 0);
+    xiami.set([0xfe, 0xfe, 0xfe, 0xfe], 8);
+    const xiamiPath = path.join(dir, 'song.xm');
+    await fs.writeFile(xiamiPath, xiami);
+    assert.equal(inspectEncryptedInput(xiamiPath).type, 'xiami');
+
+    const jooxData = Buffer.concat([Buffer.from('E!04', 'ascii'), Buffer.alloc(100)]);
+    const jooxPath = path.join(dir, 'song.ofl_en');
+    await fs.writeFile(jooxPath, jooxData);
+    assert.equal(inspectEncryptedInput(jooxPath).type, 'joox');
+
+    assert.equal(isEncryptedFileName('song.ofl_en'), true);
+    assert.equal(isEncryptedFileName('song.uc'), true);
+    assert.equal(isEncryptedFileName('song.xm'), true);
+    assert.equal(isEncryptedFileName('song.x2m'), true);
+    assert.equal(isEncryptedFileName('song.x3m'), true);
+    assert.equal(isEncryptedFileName('song.mg3d'), true);
+    assert.equal(isEncryptedFileName('song.qmc8'), true);
+    assert.equal(isEncryptedFileName('song.tkm'), true);
+    assert.equal(isEncryptedFileName('song.uc!'), false);
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true });
+  }
+});

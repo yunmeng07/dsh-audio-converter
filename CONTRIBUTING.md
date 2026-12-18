@@ -37,6 +37,8 @@ checkout directory. Do not hand-edit the profile's `package.json` or
 - `test/authst.test.mjs`: authst candidate parsing/deduplication, ensuring all
   scanned QQ Music tokens are retained and the longest candidates are tried
   first.
+- `test/extra-formats.test.mjs`: NetEase UC, Xiami XM, Ximalaya X2M/X3M, Migu
+  MG3D, and JOOX OFL_EN decryption, including reference fixtures.
 - `test/client.test.mjs`: client module registration, locale keys, and a
   no-DOM render of the converter page.
 - `test/integration.test.mjs`: FFmpeg conversion, QMC1 fixture, agent tool

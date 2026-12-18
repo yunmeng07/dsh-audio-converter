@@ -11,10 +11,10 @@
     const zh = {
       panelLabel: '音频转换',
       title: '加密音频转换',
-      description: '把 QQ 音乐、网易云音乐、酷狗音乐、酷我音乐的加密音频解密并转换为可播放的音频文件。只有 QQ 音乐 musicex 格式需要 Windows 上已登录的 QQ 音乐客户端，并把登录凭据和歌曲标识发送给 QQ 音乐官方接口请求 ekey；音频文件不会上传。',
+      description: '把 QQ 音乐、网易云音乐、酷狗音乐、酷我音乐、虾米音乐、喜马拉雅、咪咕音乐和 JOOX 的加密音频解密并转换为可播放的音频文件。只有 QQ 音乐 musicex 格式需要 Windows 上已登录的 QQ 音乐客户端并请求官方 ekey；JOOX .ofl_en 需要安装 UUID；音频文件不会上传。',
       inputLabel: '文件或文件夹路径（批量转换选文件夹）',
       inputPlaceholder: '例如 D:\\qq音乐\\VipSongsDownload\\歌曲.mflac',
-      inputHint: '粘贴本机完整路径（Windows“复制文件地址”带出的引号可以直接保留）。文件夹只查找并处理受支持的加密文件：.mflac、.mgg、.mmp4、.qmc*、.ncm、.kwm、.kgm、.kgma、.vpr。单个普通音频文件也可以转换。输出不会覆盖原文件或已有文件；QQ 音乐 musicex 需要时自动启动客户端。',
+      inputHint: '粘贴本机完整路径（Windows“复制文件地址”带出的引号可以直接保留）。文件夹只查找并处理受支持的加密文件：.mflac、.mgg、.mmp4、.qmc*、.tkm、.ncm、.uc、.kwm、.kgm、.kgma、.vpr、.xm、.x2m、.x3m、.mg3d、.ofl_en。单个普通音频文件也可以转换。输出不会覆盖原文件或已有文件；QQ 音乐 musicex 需要时自动启动客户端。',
       formatLabel: '输出格式',
       'format.mp3': 'MP3（车载兼容最佳）',
       'format.flac': 'FLAC（无损）',
@@ -32,6 +32,9 @@
       losslessRate: '无损格式不使用码率选项',
       outputDirLabel: '输出文件夹（可选）',
       outputDirPlaceholder: '留空则输出到源文件旁边',
+      jooxUuidLabel: 'JOOX 安装 UUID（仅 .ofl_en 需要）',
+      jooxUuidPlaceholder: '32 位 JOOX UUID，其他格式留空',
+      jooxUuidHint: '仅转换 JOOX .ofl_en 时填写；也可以设置环境变量 DSH_JOOX_UUID 或插件配置 jooxUuid。',
       convertButton: '开始转换',
       converting: '转换中…',
       cancelButton: '取消',
@@ -51,10 +54,10 @@
     const en = {
       panelLabel: 'Audio converter',
       title: 'Encrypted audio converter',
-      description: 'Decrypt encrypted audio from QQ Music, NetEase Cloud Music, Kugou Music, and Kuwo Music and convert it into playable files. Only QQ Music musicex needs a logged-in Windows QQ Music client and sends login credentials plus song identifiers to the official QQ Music API to request an ekey; audio files are never uploaded.',
+      description: 'Decrypt encrypted audio from QQ Music, NetEase Cloud Music, Kugou Music, Kuwo Music, Xiami, Ximalaya, Migu Music, and JOOX and convert it into playable files. Only QQ Music musicex needs a logged-in Windows QQ Music client to request an ekey; JOOX .ofl_en needs its install UUID; audio files are never uploaded.',
       inputLabel: 'File or folder path (use a folder for batch conversion)',
       inputPlaceholder: 'e.g. D:\\qqmusic\\VipSongsDownload\\song.mflac',
-      inputHint: 'Paste a full local path (quotes copied with “Copy as path” in Windows Explorer are fine). Folders are searched only for supported encrypted files: .mflac, .mgg, .mmp4, .qmc*, .ncm, .kwm, .kgm, .kgma, .vpr. A single ordinary audio file also works. Outputs never overwrite sources or existing files. QQ Music starts automatically when a musicex file needs it.',
+      inputHint: 'Paste a full local path (quotes copied with “Copy as path” in Windows Explorer are fine). Folders are searched only for supported encrypted files: .mflac, .mgg, .mmp4, .qmc*, .tkm, .ncm, .uc, .kwm, .kgm, .kgma, .vpr, .xm, .x2m, .x3m, .mg3d, .ofl_en. A single ordinary audio file also works. Outputs never overwrite sources or existing files. QQ Music starts automatically when a musicex file needs it.',
       formatLabel: 'Output format',
       'format.mp3': 'MP3 (best car compatibility)',
       'format.flac': 'FLAC (lossless)',
@@ -72,6 +75,9 @@
       losslessRate: 'Lossless formats ignore bitrate',
       outputDirLabel: 'Output folder (optional)',
       outputDirPlaceholder: 'Leave empty to write beside each source file',
+      jooxUuidLabel: 'JOOX install UUID (.ofl_en only)',
+      jooxUuidPlaceholder: '32-character JOOX UUID; leave empty for other formats',
+      jooxUuidHint: 'Only needed for JOOX .ofl_en files. Also supported via DSH_JOOX_UUID or plugin config jooxUuid.',
       convertButton: 'Convert',
       converting: 'Converting…',
       cancelButton: 'Cancel',
@@ -211,6 +217,7 @@
       const [format, setFormat] = useState('mp3');
       const [bitrate, setBitrate] = useState('320');
       const [outputDir, setOutputDir] = useState('');
+      const [jooxUuid, setJooxUuid] = useState('');
       const [busy, setBusy] = useState(false);
       const [error, setError] = useState('');
       const [results, setResults] = useState([]);
@@ -250,6 +257,7 @@
           };
           if (lossy) body.bitrate_kbps = Number(bitrate);
           if (outputDir.trim()) body.output_dir = normalizeInputPath(outputDir);
+          if (jooxUuid.trim()) body.joox_uuid = normalizeInputPath(jooxUuid);
           let response;
           try {
             response = await fetch(apiUrl('/audio-converter/convert'), {
@@ -353,6 +361,15 @@
                 placeholder: t('outputDirPlaceholder'), disabled: busy,
                 spellCheck: false, autoComplete: 'off',
               })),
+            h('div', { className: 'dac-field' },
+              h('label', { className: 'dac-label', htmlFor: 'dac-joox-uuid' }, t('jooxUuidLabel')),
+              h('input', {
+                id: 'dac-joox-uuid', className: 'dac-input', type: 'text', value: jooxUuid,
+                onChange: (event) => setJooxUuid(event.target.value),
+                placeholder: t('jooxUuidPlaceholder'), disabled: busy,
+                spellCheck: false, autoComplete: 'off', 'aria-describedby': 'dac-joox-hint',
+              }),
+              h('div', { className: 'dac-hint', id: 'dac-joox-hint' }, t('jooxUuidHint'))),
             h('div', { className: 'dac-actions' },
               busy ? h('button', {
                 type: 'button', className: 'dac-button dac-button-secondary', onClick: handleCancel,

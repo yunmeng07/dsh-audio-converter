@@ -21,8 +21,11 @@ process memory dumps in a public issue.
   `uin`, song MID, and resource filename to Tencent's official QQ Music API at
   `u.y.qq.com`. This is the same class of request the QQ Music client makes.
   The response ekey is used in memory and is not persisted. Only QQ Music
-  musicex files use this network request; NCM, KGM/KGMA/VPR, KWM, and QQ Music
-  formats with embedded keys are decrypted entirely offline.
+  musicex files use this network request; NCM/UC, KGM/KGMA/VPR, KWM, XM,
+  X2M/X3M, MG3D, JOOX, and QQ Music formats with embedded keys are decrypted
+  entirely offline.
+- The JOOX install UUID is used locally to derive an AES key. It is never sent
+  to a server by this plugin and is not written to plugin logs.
 - Users can bypass automatic memory scanning by setting `DSH_QQMUSIC_EKEY` to a
   matching ekey for the file or by using files with embedded keys
   (QTag/QMC2-v1/QMC1).
@@ -48,13 +51,14 @@ reverse proxy and do not expose it to untrusted users.
   decoded for verification, then renamed to a non-existing name. Source files
   and existing files are not overwritten.
 - Folder inputs only pick supported encrypted extensions (QQ Music, NetEase
-  NCM, Kugou KGM/KGMA/VPR, Kuwo KWM) and are capped at 200 files per call. Paths
-  supplied by the user are used as local filesystem paths; do not run the plugin
-  with a path you do not intend to process.
+  NCM/UC, Kugou KGM/KGMA/VPR, Kuwo KWM, Xiami XM, Ximalaya X2M/X3M, Migu MG3D,
+  JOOX OFL_EN) and are capped at 200 files per call. Paths supplied by the user
+  are used as local filesystem paths; do not run the plugin with a path you do
+  not intend to process.
 - The bundled FFmpeg is an external GPL executable, invoked with an argument
   array (not through a shell). Its license is in `bin/FFmpeg-LICENSE.txt`.
 
 ## Supported versions
 
 Security fixes target the latest released version of this plugin (currently
-1.1.x).
+1.2.x).

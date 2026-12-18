@@ -18,6 +18,7 @@ import {
   KGM_PHASE_PERIOD,
 } from '../lib/kgm.js';
 import { deriveKwmMask, KWM_HEADER_LEN } from '../lib/kwm.js';
+import { generateXimalayaScrambleTable } from '../lib/ximalaya.js';
 import { KGM_MAGIC, VPR_MAGIC, KWM_MAGIC_1, NCM_MAGIC } from '../lib/magic.js';
 
 const ffmpeg = resolveFfmpeg('');
@@ -180,6 +181,102 @@ test('runConversion pipeline decrypts NCM, KGM, VPR, and KWM fixtures', {
     assert.equal(batch.results.every((r) => r.verified), true);
     const batchOutputs = (await fs.readdir(batchOut)).filter((name) => name.endsWith('.mp3'));
     assert.equal(batchOutputs.length, 4);
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('runConversion pipeline decrypts UC, Xiami, Ximalaya, Migu, and JOOX fixtures', {
+  skip: ffmpegAvailable ? false : 'FFmpeg not available; run scripts/fetch-ffmpeg.ps1 or install ffmpeg',
+}, async () => {
+  const testRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-output');
+  await fs.mkdir(testRoot, { recursive: true });
+  const tmp = await fs.mkdtemp(path.join(testRoot, 'extra-'));
+  const fixturesDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
+  try {
+    const wavPath = path.join(tmp, 'fixture.wav');
+    const flacPath = path.join(tmp, 'fixture.flac');
+    await fs.writeFile(wavPath, makeWav({ seconds: 0.5 }));
+    const encoded = await runProcess(ffmpeg, [
+      '-y', '-hide_banner', '-loglevel', 'error', '-i', wavPath, '-c:a', 'flac', flacPath,
+    ], { timeoutMs: 60000 });
+    assert.equal(encoded.code, 0);
+    const plainFlac = await fs.readFile(flacPath);
+    assert.ok(plainFlac.length >= 1024);
+    const originalHash = sha256(plainFlac);
+    const outDir = path.join(tmp, 'out');
+
+    // NetEase UC cache
+    const ucPath = path.join(tmp, 'sample.uc');
+    await fs.writeFile(ucPath, Buffer.from(plainFlac.map((byte) => byte ^ 0xa3)));
+
+    // Xiami .xm
+    const xmRawKey = 0x42;
+    const xmDecryptKey = (xmRawKey - 1) & 0xff;
+    const xmHeader = Buffer.alloc(16);
+    Buffer.from('ifmtFLAC', 'ascii').copy(xmHeader, 0);
+    xmHeader.set([0xfe, 0xfe, 0xfe, 0xfe], 8);
+    xmHeader[0x0f] = xmRawKey;
+    const xmAudio = Buffer.allocUnsafe(plainFlac.length);
+    for (let i = 0; i < plainFlac.length; i++) xmAudio[i] = (xmDecryptKey - plainFlac[i]) & 0xff;
+    const xmPath = path.join(tmp, 'sample.xm');
+    await fs.writeFile(xmPath, Buffer.concat([xmHeader, xmAudio]));
+
+    // Ximalaya x2m/x3m
+    const xmlyFixtures = [];
+    for (const [kind, init, step, keyText] of [
+      ['x2m', 0.615243, 3.837465, 'xmly'],
+      ['x3m', 0.726354, 3.948576, '3989d111aad5613940f4fc44b639b292'],
+    ]) {
+      const table = generateXimalayaScrambleTable(init, step);
+      const key = Buffer.from(keyText, 'ascii');
+      const encrypted = Buffer.from(plainFlac);
+      for (let i = 0; i < 1024; i++) encrypted[table[i]] = plainFlac[i] ^ key[i % key.length];
+      const file = path.join(tmp, `sample.${kind}`);
+      await fs.writeFile(file, encrypted);
+      xmlyFixtures.push(file);
+    }
+
+    // JOOX .ofl_en V4
+    const jooxUuid = '0'.repeat(32);
+    const jooxSalt = Buffer.from([
+      0xa4, 0x0b, 0xc8, 0x34, 0xd6, 0x95, 0xf3, 0x13,
+      0x23, 0x23, 0x43, 0x23, 0x54, 0x63, 0x83, 0xf3,
+    ]);
+    const jooxKey = crypto.pbkdf2Sync(Buffer.from(jooxUuid, 'utf8'), jooxSalt, 1000, 16, 'sha1');
+    const cipher = crypto.createCipheriv('aes-128-ecb', jooxKey, null);
+    const jooxCiphertext = Buffer.concat([cipher.update(plainFlac), cipher.final()]);
+    const jooxHeader = Buffer.alloc(12);
+    Buffer.from('E!04', 'ascii').copy(jooxHeader, 0);
+    jooxHeader.writeBigUInt64BE(BigInt(plainFlac.length), 4);
+    const jooxPath = path.join(tmp, 'sample.ofl_en');
+    await fs.writeFile(jooxPath, Buffer.concat([jooxHeader, jooxCiphertext]));
+
+    const fixtures = [
+      { name: 'UC', path: ucPath, sourceFormat: 'flac' },
+      { name: 'Xiami', path: xmPath, sourceFormat: 'flac' },
+      { name: 'X2M', path: xmlyFixtures[0], sourceFormat: 'flac' },
+      { name: 'X3M', path: xmlyFixtures[1], sourceFormat: 'flac' },
+      { name: 'JOOX', path: jooxPath, sourceFormat: 'flac', jooxUuid },
+      { name: 'Migu', path: path.join(fixturesDir, 'test.mg3d'), sourceFormat: 'ogg' },
+      { name: 'Xiami reference', path: path.join(fixturesDir, 'test.xm'), sourceFormat: 'ogg' },
+    ];
+
+    for (const fixture of fixtures) {
+      const outcome = await runConversion({
+        input: fixture.path,
+        output_format: 'original',
+        output_dir: outDir,
+        joox_uuid: fixture.jooxUuid,
+      }, { config: {} });
+      assert.equal(outcome.ok, true, `${fixture.name} pipeline`);
+      const result = outcome.results[0];
+      assert.equal(result.verified, true);
+      assert.equal(result.sourceFormat, fixture.sourceFormat);
+      if (fixture.sourceFormat === 'flac') {
+        assert.equal(sha256(await fs.readFile(result.output)), originalHash);
+      }
+    }
   } finally {
     await fs.rm(tmp, { recursive: true, force: true });
   }

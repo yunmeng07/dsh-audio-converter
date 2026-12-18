@@ -13,18 +13,19 @@ export function normalizeConfig(raw = {}) {
     authWaitMs: Number.isFinite(wait) && wait > 0 ? Math.min(Math.round(wait), 120000) : 30000,
     ffmpegPath: typeof source.ffmpegPath === 'string' ? source.ffmpegPath.trim() : '',
     qqmusicPath: typeof source.qqmusicPath === 'string' ? source.qqmusicPath.trim() : '',
+    jooxUuid: typeof source.jooxUuid === 'string' ? source.jooxUuid.trim() : '',
   };
 }
 
-const INPUT_DESCRIPTION = 'Absolute path to an encrypted audio file, an ordinary audio file, or a folder of encrypted files. Supported encrypted formats include QQ Music (.mflac/.mgg/.mmp4/.qmc*), NetEase Cloud Music (.ncm), Kugou (.kgm/.kgma/.vpr; .kgg v5 is not supported), and Kuwo (.kwm). Folders are scanned recursively for supported encrypted files.';
+const INPUT_DESCRIPTION = 'Absolute path to an encrypted audio file, an ordinary audio file, or a folder of encrypted files. Supported encrypted formats include QQ Music (.mflac/.mgg/.mmp4/.qmc*/.tkm), NetEase Cloud Music (.ncm/.uc), Kugou (.kgm/.kgma/.vpr; .kgg v5 is not supported), Kuwo (.kwm), Xiami (.xm), Ximalaya (.x2m/.x3m), Migu (.mg3d), and JOOX (.ofl_en). Folders are scanned recursively for supported encrypted files.';
 
 export function createConverterTool(config) {
   return {
     name: 'convert_encrypted_audio',
     description: [
-      'Convert encrypted audio from QQ Music, NetEase Cloud Music, Kugou Music, and Kuwo Music into a playable file in a chosen format.',
-      'QQ Music: QMC2 musicex/legacy QTag/QMC2-v1 and QMC1. NetEase Cloud Music: NCM. Kugou: KGM/KGMA/VPR versions 1-4 (KGG v5 is not supported). Kuwo: KWM (header-key and legacy recovered-key layouts). Ordinary audio input is also accepted.',
-      'Only QQ Music musicex needs an ekey from a logged-in Windows QQ Music client; the tool can start it when it is not running. The other formats are decrypted offline.',
+      'Convert encrypted audio from QQ Music, NetEase Cloud Music, Kugou Music, Kuwo Music, Xiami, Ximalaya, Migu, and JOOX into a playable file in a chosen format.',
+      'QQ Music: QMC2 musicex/legacy QTag/QMC2-v1 and QMC1 (including .qmc4/.qmc6/.qmc8/.tkm). NetEase Cloud Music: NCM and UC cache. Kugou: KGM/KGMA/VPR versions 1-4 (KGG v5 is not supported). Kuwo: KWM. Xiami: XM. Ximalaya: X2M/X3M. Migu: MG3D keyless. JOOX: OFL_EN V4, which needs the 32-character JOOX install UUID. Ordinary audio input is also accepted.',
+      'Only QQ Music musicex needs an ekey from a logged-in Windows QQ Music client; JOOX OFL_EN needs the install UUID. The other formats are decrypted offline.',
       'Every output is fully decoded with FFmpeg to verify it is playable. Source files stay unchanged and existing files are never overwritten.',
     ].join(' '),
     parameters: {
@@ -44,6 +45,10 @@ export function createConverterTool(config) {
           type: 'integer',
           description: 'Bitrate for lossy formats (mp3, m4a, ogg): 64–320 kbps. Defaults to 320. Ignored for flac, wav and original.',
         },
+        joox_uuid: {
+          type: 'string',
+          description: 'Optional 32-character JOOX install UUID, required only for .ofl_en files. Can also be set as plugin config jooxUuid or environment DSH_JOOX_UUID.',
+        },
       },
       required: ['input', 'output_format'],
       additionalProperties: false,
@@ -56,7 +61,7 @@ export function createConverterTool(config) {
       if (!args || typeof args !== 'object' || Array.isArray(args)) {
         throw new Error('参数必须是对象。');
       }
-      const allowed = new Set(['input', 'output_format', 'output_dir', 'bitrate_kbps']);
+      const allowed = new Set(['input', 'output_format', 'output_dir', 'bitrate_kbps', 'joox_uuid']);
       for (const key of Object.keys(args)) {
         if (!allowed.has(key)) throw new Error(`未知参数：${key}`);
       }
@@ -69,6 +74,9 @@ export function createConverterTool(config) {
         if (typeof args.bitrate_kbps !== 'number' || !Number.isInteger(args.bitrate_kbps) || args.bitrate_kbps < 64 || args.bitrate_kbps > 320) {
           throw new Error('bitrate_kbps 必须是 64 到 320 之间的整数。');
         }
+      }
+      if (args.joox_uuid !== undefined && (typeof args.joox_uuid !== 'string' || !args.joox_uuid.trim())) {
+        throw new Error('joox_uuid 必须是非空的 32 位字符串（仅 JOOX .ofl_en 需要）。');
       }
       const outcome = await runConversion(args, { config, signal: exec?.signal });
       if (outcome.failureCount === outcome.results.length) {
@@ -184,6 +192,7 @@ async function handleConvert(req, res, config) {
       output_format: body.output_format,
       output_dir: body.output_dir,
       bitrate_kbps: body.bitrate_kbps,
+      joox_uuid: body.joox_uuid,
     }, { config, signal: controller.signal });
     if (clientGone || res.writableEnded || res.destroyed) return;
     const payload = {

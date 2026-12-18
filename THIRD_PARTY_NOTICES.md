@@ -22,6 +22,10 @@ as an executable library. References and licences:
 - **NetEase Cloud Music NCM**: `taurusxin/ncmdump` (MIT, https://github.com/taurusxin/ncmdump) and the `unlock-music` community format notes.
 - **Kugou KGM/KGMA/VPR**: `HRuiCcc/music-geshizhuanhuan` (MIT, https://github.com/HRuiCcc/music-geshizhuanhuan), `MusicDecrypto` (LGPL-2.1, https://github.com/davidxuang/MusicDecrypto) for the T2/T3 scheme reference, and `OpenConverter` (MIT, https://github.com/nowa277/OpenConverter) for VPR mask validation.
 - **Kuwo KWM**: `unlock-music` (MIT, https://github.com/unlock-music) and `HRuiCcc/music-geshizhuanhuan` (MIT) for the header-key and legacy recovered-key layouts.
+- **NetEase UC, Xiami XM, Ximalaya X2M/X3M**: `GorhamChan/libparakeet` (MIT, https://github.com/GorhamChan/libparakeet) for the format descriptions and reference algorithms; Ximalaya scramble-table generation and content keys also referenced `AcidYoghurt/unlock-music` (MIT).
+- **Migu MG3D**: `GorhamChan/libparakeet` (MIT) for the keyless frequency-analysis algorithm and reference fixtures.
+- **JOOX OFL_EN**: `joox-crypto` (MIT, archived in `showhwa/UnlockMusicProject_Archive`, `tmp/joox-crypto`) and `GorhamChan/libparakeet` (MIT) for the V4 AES/PBKDF2 calculation.
+- **Test fixtures**: `test/fixtures/test.mg3d` and `test/fixtures/test.xm` are copied from `GorhamChan/libparakeet` (MIT) for regression tests. They are not included in the release archive.
 - **Kugou public key table**: `lib/assets/kugou_key.bin.br` is a Brotli-compressed conversion of `assets/kugou_key.xz` from `HRuiCcc/music-geshizhuanhuan` (MIT; public data originating from the `unlock-music` / `um-crypto` community projects). Copyright (c) 2026 music-geshizhuanhuan contributors. The MIT licence text is below.
 
 ### MIT licence for the HRuiCcc public key data

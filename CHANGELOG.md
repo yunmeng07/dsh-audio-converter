@@ -2,6 +2,22 @@
 
 All notable changes to this plugin are documented here.
 
+## [1.2.0] - 2026-12-18
+
+### Added
+
+- NetEase Cloud Music `.uc` PC-cache restore (XOR `0xA3`).
+- Xiami Music `.xm` decryption (`ifmt` header).
+- Ximalaya `.x2m` / `.x3m` Android download decryption (generated scramble table + content key).
+- Migu Music `.mg3d` keyless decryption (key recovery by frequency analysis).
+- JOOX `.ofl_en` (`E!04` V4) decryption via AES-128-ECB + PBKDF2-HMAC-SHA1; requires the 32-character JOOX install UUID (`joox_uuid`, config `jooxUuid`, or `DSH_JOOX_UUID`).
+- QQ Music QMC1 extensions `.qmc4`, `.qmc6`, `.qmc8`, and `.tkm`; `.kgg.flac` folder detection.
+- Regression tests with Xiami and Migu reference fixtures and a JOOX reference vector.
+
+### Notes
+
+- Spotify, Apple Music, YouTube, Amazon Music, Tidal, Deezer, and KKBOX are account-bound DRM/streaming services; their protected streams are not fixed local encrypted-file formats and are not decoded by this plugin. JOOX is the supported international local-download format.
+
 ## [1.1.1] - 2026-12-18
 
 ### Fixed
