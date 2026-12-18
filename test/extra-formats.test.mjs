@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -58,4 +59,24 @@ test('JOOX E!04 decrypts the reference vector with the install UUID', () => {
   assert.throws(() => decryptJoox(fixture, ''), /32 位/);
   assert.throws(() => decryptJoox(fixture, '1234'), /32 位/);
   assert.throws(() => decryptJoox(Buffer.from('not-joox-file-but-long-enough'), '0'.repeat(32)), /E!04/);
+});
+
+test('JOOX E!04 decryption handles multiple 1 MiB blocks', () => {
+  const uuid = '1'.repeat(32);
+  const salt = Buffer.from([
+    0xa4, 0x0b, 0xc8, 0x34, 0xd6, 0x95, 0xf3, 0x13,
+    0x23, 0x23, 0x43, 0x23, 0x54, 0x63, 0x83, 0xf3,
+  ]);
+  const key = crypto.pbkdf2Sync(Buffer.from(uuid, 'utf8'), salt, 1000, 16, 'sha1');
+  const plain = Buffer.alloc(0x100000 + 12345);
+  for (let i = 0; i < plain.length; i++) plain[i] = (i * 31 + 7) & 0xff;
+  const blocks = [];
+  for (let offset = 0; offset < plain.length; offset += 0x100000) {
+    const cipher = crypto.createCipheriv('aes-128-ecb', key, null);
+    blocks.push(cipher.update(plain.subarray(offset, offset + 0x100000)), cipher.final());
+  }
+  const header = Buffer.alloc(12);
+  Buffer.from('E!04', 'ascii').copy(header, 0);
+  header.writeBigUInt64BE(BigInt(plain.length), 4);
+  assert.deepEqual(decryptJoox(Buffer.concat([header, ...blocks]), uuid), plain);
 });

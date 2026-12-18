@@ -155,6 +155,7 @@ JOOX `.ofl_en` 需要产生该文件的 JOOX App 的安装 UUID：
 - 网易云 UC、虾米 XM、喜马拉雅 X2M/X3M、咪咕 MG3D、JOOX OFL_EN 的单元测试和生成样本转换测试通过；虾米和咪咕另用公开参考样本验证，解密出的 Ogg 通过 FFmpeg 完整解码校验；JOOX 用参考 `Hello World` 测试向量验证。
 - QQ 音乐旧版 QTag、QMC2-v1、QMC1（含 v1 footer）、普通音频、目录批处理均通过样本测试。
 - 混合格式目录批量转换（NCM/KGM/VPR/KWM 样本）通过测试；另外用真实 QQ 音乐 musicex、网易云 NCM、QQ 旧版 QTag、QMC1 四个文件做同目录批量转 MP3，全部通过校验。
+- 真实目录烟测：`VipSongsDownload` 中 5 个 QQ 音乐 musicex `.mflac` 加 1 个普通 `.mp3` 批量转 MP3，得到 6 个通过校验的输出；普通 MP3 按原字节复制。
 - 普通音频目录批处理通过：WAV 和 FLAC 一起转换，已经是目标格式的 FLAC 按字节复制，嵌套输出目录在下一轮扫描中排除，原地转换同格式文件时通过校验且不产生重复文件。
 - MP3、FLAC、WAV、M4A、AAC、OGG、Opus、WMA 输出在集成测试中全部通过 FFmpeg 完整解码校验。
 - Host 工具注册、HTTP 转码/试听路由的 Range、HEAD、404、跨源拒绝、取消中止已通过脚本测试。

@@ -38,7 +38,7 @@ The plugin registers two routes on the DSH web server:
 
 | Route | Purpose | Protection |
 |---|---|---|
-| `POST /audio-converter/convert` | Run a conversion for a local path | Rejects cross-origin requests; request body is bounded; runs the same validation as the agent tool |
+| `POST /audio-converter/convert` | Run a conversion for a local path | Requires `X-DSH-Audio-Converter: 1` and `application/json`; rejects cross-origin requests; request body is bounded; runs the same validation as the agent tool |
 | `GET/HEAD /audio-converter/play?id=<random>` | Stream a previously converted output for preview | Random 96-bit ID; only files produced by this plugin process are mapped; bounded registry; no arbitrary paths |
 
 These routes are served by DSH's web server. DSH binds to loopback by default;

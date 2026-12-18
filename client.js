@@ -259,7 +259,10 @@
           try {
             response = await fetch(apiUrl('/audio-converter/convert'), {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: {
+                'Content-Type': 'application/json',
+                'X-DSH-Audio-Converter': '1',
+              },
               body: JSON.stringify(body),
               signal: controller.signal,
             });

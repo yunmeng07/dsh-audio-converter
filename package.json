@@ -1,6 +1,6 @@
 {
   "name": "dsh-audio-converter",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "private": true,
   "description": "Convert encrypted and ordinary audio. Decrypts QQ Music, NetEase Cloud Music, Kugou Music, Kuwo Music, Xiami, Ximalaya, Migu, and JOOX files and converts ordinary/decrypted audio among MP3, FLAC, WAV, M4A, AAC, OGG, Opus, and WMA; includes batch folder conversion, verification, and an in-app page/agent tool.",
   "license": "MIT",

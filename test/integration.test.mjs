@@ -110,6 +110,7 @@ test('FFmpeg conversion, QMC1, tool, and HTTP routes', {
     const wavPath = path.join(tmp, 'input.wav');
     await fs.writeFile(wavPath, makeWav());
     const outDir = path.join(tmp, 'out');
+    const playbackIds = new Map();
 
     for (const format of ['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'wma']) {
       const outcome = await runConversion({
@@ -123,6 +124,7 @@ test('FFmpeg conversion, QMC1, tool, and HTTP routes', {
       assert.equal(result.verified, true);
       assert.equal(result.format, format);
       await fs.access(result.output);
+      playbackIds.set(format, result.playId);
     }
 
     // Windows "Copy as path" quotes for both input and output directory.
@@ -199,7 +201,12 @@ test('FFmpeg conversion, QMC1, tool, and HTTP routes', {
     }, {});
     assert.match(originalCopy, /转换完成|已完成|校验通过/);
 
-    const headers = { host: '127.0.0.1:56758', origin: 'http://127.0.0.1:56758' };
+    const headers = {
+      host: '127.0.0.1:56758',
+      origin: 'http://127.0.0.1:56758',
+      'content-type': 'application/json',
+      'x-dsh-audio-converter': '1',
+    };
     const converted = await callRoute(convertRoute, {
       method: 'POST',
       url: '/audio-converter/convert',
@@ -243,13 +250,71 @@ test('FFmpeg conversion, QMC1, tool, and HTTP routes', {
     });
     assert.equal(missing.status, 404);
 
+    const mimeTypes = {
+      mp3: 'audio/mpeg', flac: 'audio/flac', wav: 'audio/wav', m4a: 'audio/mp4',
+      aac: 'audio/aac', ogg: 'audio/ogg', opus: 'audio/ogg', wma: 'audio/x-ms-wma',
+    };
+    for (const [format, expectedMime] of Object.entries(mimeTypes)) {
+      const preview = await callRoute(playRoute, {
+        method: 'HEAD',
+        url: `/audio-converter/play?id=${encodeURIComponent(playbackIds.get(format))}`,
+        headers: { host: headers.host },
+      });
+      assert.equal(preview.status, 200, `preview ${format}`);
+      assert.equal(preview.headers['Content-Type'], expectedMime, `MIME for ${format}`);
+    }
+
     const crossOrigin = await callRoute(convertRoute, {
       method: 'POST',
       url: '/audio-converter/convert',
-      headers: { host: headers.host, origin: 'http://evil.example' },
+      headers: { host: headers.host, origin: 'http://evil.example', 'content-type': 'application/json' },
       body: '{}',
     });
     assert.equal(crossOrigin.status, 403);
+
+    // A simple text/plain POST (no CORS preflight) must not be accepted as JSON.
+    const wrongMediaType = await callRoute(convertRoute, {
+      method: 'POST',
+      url: '/audio-converter/convert',
+      headers: {
+        host: headers.host,
+        origin: headers.origin,
+        'content-type': 'text/plain',
+        'x-dsh-audio-converter': '1',
+      },
+      body: '{}',
+    });
+    assert.equal(wrongMediaType.status, 415);
+
+    // Opaque-origin iframes cannot set the custom request marker, so JSON sent
+    // via sendBeacon or another simple cross-site path is rejected.
+    const opaqueOrigin = await callRoute(convertRoute, {
+      method: 'POST',
+      url: '/audio-converter/convert',
+      headers: {
+        host: headers.host,
+        origin: 'null',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ input: wavPath, output_format: 'mp3' }),
+    });
+    assert.equal(opaqueOrigin.status, 403);
+
+    const badJson = await callRoute(convertRoute, {
+      method: 'POST',
+      url: '/audio-converter/convert',
+      headers,
+      body: '{not-json',
+    });
+    assert.equal(badJson.status, 400);
+
+    const oversized = await callRoute(convertRoute, {
+      method: 'POST',
+      url: '/audio-converter/convert',
+      headers,
+      body: 'x'.repeat(70 * 1024),
+    });
+    assert.equal(oversized.status, 413);
 
     const controller = new AbortController();
     controller.abort();

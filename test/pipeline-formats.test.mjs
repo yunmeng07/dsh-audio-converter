@@ -360,3 +360,67 @@ test('runConversion pipeline decrypts UC, Xiami, Ximalaya, Migu, and JOOX fixtur
     await fs.rm(tmp, { recursive: true, force: true });
   }
 });
+
+test('folder scanning reaches deeply nested ordinary audio', {
+  skip: ffmpegAvailable ? false : 'FFmpeg not available; run scripts/fetch-ffmpeg.ps1 or install ffmpeg',
+}, async () => {
+  const testRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-output');
+  await fs.mkdir(testRoot, { recursive: true });
+  const tmp = await fs.mkdtemp(path.join(testRoot, 'deep-'));
+  try {
+    const inputRoot = path.join(tmp, 'input');
+    let dir = inputRoot;
+    for (let i = 0; i < 12; i++) dir = path.join(dir, `level-${i}`);
+    await fs.mkdir(dir, { recursive: true });
+    const file = path.join(dir, 'deep.wav');
+    await fs.writeFile(file, makeWav({ seconds: 0.2 }));
+
+    const outcome = await runConversion({
+      input: inputRoot,
+      output_format: 'mp3',
+      output_dir: path.join(tmp, 'output'),
+    }, { config: {} });
+    assert.equal(outcome.ok, true);
+    assert.equal(outcome.results.length, 1);
+    assert.equal(outcome.results[0].input, file);
+    assert.equal(outcome.results[0].verified, true);
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('ordinary AIFF, WavPack, AAC, Opus, and WMA inputs convert to MP3', {
+  skip: ffmpegAvailable ? false : 'FFmpeg not available; run scripts/fetch-ffmpeg.ps1 or install ffmpeg',
+}, async () => {
+  const testRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-output');
+  await fs.mkdir(testRoot, { recursive: true });
+  const tmp = await fs.mkdtemp(path.join(testRoot, 'inputs-'));
+  try {
+    const wavPath = path.join(tmp, 'source.wav');
+    await fs.writeFile(wavPath, makeWav({ seconds: 0.3, sampleRate: 48000 }));
+    const specs = [
+      { name: 'AIFF', file: 'input.aiff', args: ['-c:a', 'pcm_s16be'] },
+      { name: 'WavPack', file: 'input.wv', args: ['-c:a', 'wavpack'] },
+      { name: 'AAC', file: 'input.aac', args: ['-c:a', 'aac', '-b:a', '128k', '-f', 'adts'] },
+      { name: 'Opus', file: 'input.opus', args: ['-c:a', 'libopus', '-b:a', '128k'] },
+      { name: 'WMA', file: 'input.wma', args: ['-c:a', 'wmav2', '-b:a', '128k'] },
+    ];
+    for (const spec of specs) {
+      const input = path.join(tmp, spec.file);
+      const encoded = await runProcess(ffmpeg, [
+        '-y', '-hide_banner', '-loglevel', 'error', '-i', wavPath, ...spec.args, input,
+      ], { timeoutMs: 60000 });
+      assert.equal(encoded.code, 0, `encode ${spec.name}`);
+      const outcome = await runConversion({
+        input,
+        output_format: 'mp3',
+        output_dir: path.join(tmp, 'out'),
+      }, { config: {} });
+      assert.equal(outcome.ok, true, `${spec.name} -> MP3`);
+      assert.equal(outcome.results[0].verified, true, `${spec.name} verified`);
+      assert.equal(outcome.results[0].format, 'mp3');
+    }
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});

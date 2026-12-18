@@ -2,6 +2,23 @@
 
 All notable changes to this plugin are documented here.
 
+## [1.3.1] - 2026-12-18
+
+### Fixed
+
+- Added correct preview MIME types for AAC, Opus, AIFF, APE, and WavPack outputs (previously AAC and Opus previews were served as `application/octet-stream`).
+- Removed the arbitrary 10-level folder recursion limit so deeply nested audio is included.
+- Hardened `POST /audio-converter/convert`: it now requires an `X-DSH-Audio-Converter: 1` request marker and `application/json`, blocking simple cross-site, `sendBeacon`, and opaque-origin iframe CSRF attempts.
+- Oversized convert requests now return a JSON 413 response instead of destroying the request socket before the error can be delivered.
+
+### Tests
+
+- Added JOOX multi-block (more than 1 MiB) decryption coverage.
+- Added deeply nested folder conversion coverage.
+- Added AIFF, WavPack, AAC, Opus, and WMA input conversion coverage.
+- Added preview MIME and CSRF-header/content-type route coverage.
+- Added malformed-JSON (400) and oversized-body (413) route coverage.
+
 ## [1.3.0] - 2026-12-18
 
 ### Added

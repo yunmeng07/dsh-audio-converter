@@ -101,17 +101,24 @@ function sendJson(res, status, payload) {
 function readRequestBody(req, limit = 64 * 1024) {
   return new Promise((resolve, reject) => {
     let size = 0;
+    let tooLarge = false;
     const chunks = [];
     req.on('data', (chunk) => {
+      if (tooLarge) return;
       size += chunk.length;
       if (size > limit) {
+        tooLarge = true;
+        chunks.length = 0;
+        // Keep draining instead of destroying the request socket, so the 413
+        // response can still reach the client.
         reject(Object.assign(new Error('请求体过大。'), { statusCode: 413 }));
-        req.destroy();
         return;
       }
       chunks.push(chunk);
     });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => {
+      if (!tooLarge) resolve(Buffer.concat(chunks).toString('utf8'));
+    });
     req.on('error', reject);
   });
 }
@@ -134,8 +141,13 @@ const MIME_TYPES = {
   flac: 'audio/flac',
   wav: 'audio/wav',
   m4a: 'audio/mp4',
+  aac: 'audio/aac',
   ogg: 'audio/ogg',
+  opus: 'audio/ogg',
   wma: 'audio/x-ms-wma',
+  ape: 'audio/x-ape',
+  aiff: 'audio/aiff',
+  wv: 'audio/x-wavpack',
 };
 
 function publicResult(result) {
@@ -165,6 +177,21 @@ async function handleConvert(req, res, config) {
   }
   if (!isAllowedOrigin(req)) {
     sendJson(res, 403, { ok: false, error: '跨源请求被拒绝。' });
+    return;
+  }
+  // Cross-site browsers cannot add this header without a CORS preflight, and a
+  // preflight never succeeds because no CORS headers are returned. It also
+  // blocks sendBeacon/form CSRF, including requests from opaque (Origin: null)
+  // iframes that can send text/plain or Blob payloads.
+  if (req.headers['x-dsh-audio-converter'] !== '1') {
+    sendJson(res, 403, { ok: false, error: '缺少转换请求标记，请求被拒绝。' });
+    return;
+  }
+  // Requiring a JSON media type is defense in depth against "simple"
+  // cross-site form/no-cors POST bodies.
+  const contentType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  if (contentType !== 'application/json') {
+    sendJson(res, 415, { ok: false, error: '请求必须使用 application/json。' });
     return;
   }
   const controller = new AbortController();

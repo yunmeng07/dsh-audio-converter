@@ -155,6 +155,7 @@ Optional fields:
 - NetEase UC, Xiami XM, Ximalaya X2M/X3M, Migu MG3D, and JOOX OFL_EN passed unit tests and generated-fixture conversion tests. Xiami and Migu were also checked with public reference fixtures; the decrypted Ogg output passed full FFmpeg decode verification. JOOX was checked with the reference `Hello World` vector.
 - Legacy QQ Music QTag, QMC2-v1, QMC1 (including v1 footer), ordinary audio, and folder batches passed fixture tests.
 - Mixed-format folder batches (NCM/KGM/VPR/KWM fixtures) passed, and a real-file batch containing QQ Music musicex, NCM, legacy QTag, and QMC1 files converted all four files to MP3 with verification.
+- Real folder smoke test: 5 QQ Music musicex `.mflac` files plus one ordinary `.mp3` in the same `VipSongsDownload` folder produced 6 verified MP3 outputs; the ordinary MP3 was copied unchanged.
 - Ordinary-audio folder batches passed: WAV and FLAC files converted together, a FLAC file already in the target format was copied byte-for-byte, nested output folders were excluded on the next run, and in-place same-format conversion was verified without creating duplicates.
 - MP3, FLAC, WAV, M4A, AAC, OGG, Opus, and WMA outputs all passed FFmpeg full-decode verification in the integration test.
 - Host tool registration and the HTTP convert/preview routes passed tests for Range, HEAD, 404, cross-origin rejection, and cancellation.
