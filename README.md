@@ -135,7 +135,7 @@ Optional fields:
 ## Local verification status
 
 - Real QQ Music `.mflac` files were tested on Windows through MP3, FLAC, WAV, M4A, OGG, and original output. Every output passed full decode verification, and decryption matched an independent implementation byte for byte.
-- Automatic QQ Music ekey retrieval (process-memory scan of a logged-in QQ Music client + official `GetEVkey` API) was verified.
+- Automatic QQ Music ekey retrieval (process-memory scan of a logged-in QQ Music client + official `GetEVkey` API) was verified. A batch of five real musicex tracks was converted after the fix that tries every authst candidate found in memory; all five MP3 outputs passed full-decode verification.
 - NCM decryption was verified with the public `test.ncm` fixture from the open-source `ncmdump` project: the decrypted FLAC passed full decode verification.
 - KGM/KGMA/VPR versions 2, 3, and 4 (T2, T3, and public-key ciphers) passed generated-fixture tests; the KGM and VPR decryption output was also cross-checked byte for byte against an independent implementation.
 - KWM header-key and legacy recovered-key layouts passed generated-fixture tests.

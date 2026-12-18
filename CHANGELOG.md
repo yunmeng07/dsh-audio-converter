@@ -2,6 +2,13 @@
 
 All notable changes to this plugin are documented here.
 
+## [1.1.1] - 2026-12-18
+
+### Fixed
+
+- QQ Music ekey retrieval now collects every authst-looking token from the QQ Music process and tries them against the official API until one returns a valid ekey. This fixes batch conversions failing with `QQ 音乐未返回 ekey（请求状态 0，曲目状态 0）` when an old or unrelated token appears before the live token in process memory.
+- Failure diagnostics now include the API result code (for example `104003`) so unavailable tracks and login problems are easier to distinguish.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added

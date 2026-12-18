@@ -3,8 +3,12 @@ param(
     [string]$ProcessName = ''
 )
 
-# Read QQ Music's current in-memory authst token without writing it to disk.
-# Success: prints only the token to stdout and exits 0.
+# Read QQ Music's current in-memory authst tokens without writing them to disk.
+# QQ Music can keep more than one authst-looking value in memory (including old
+# or unrelated values), so print every candidate, one per line. The Node side
+# tries the candidates against the official ekey API and caches the one that
+# actually works.
+# Success: prints candidate tokens to stdout and exits 0.
 # No matching process / token: exits 2. Access denied: exits 4. Other: exits 3.
 
 $ErrorActionPreference = 'Stop'
@@ -25,6 +29,7 @@ public static class QQMusicAuthScanner
     private const uint PAGE_NOACCESS = 0x01;
     private const uint PAGE_GUARD = 0x100;
     private const int CHUNK = 1024 * 1024;
+    private const int CARRY = 4096;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MEMORY_BASIC_INFORMATION
@@ -53,19 +58,21 @@ public static class QQMusicAuthScanner
 
     private static readonly byte[][] patterns = new byte[][]
     {
-        Encoding.ASCII.GetBytes("\"authst\""),
-        Encoding.ASCII.GetBytes("\\\"authst\\\""),
-        Encoding.ASCII.GetBytes("authst="),
-        Encoding.Unicode.GetBytes("authst")
+        Encoding.ASCII.GetBytes("\\\"authst\\\":\\\""),
+        Encoding.ASCII.GetBytes("\"authst\":\""),
+        Encoding.ASCII.GetBytes("\"authst\": \""),
+        Encoding.Unicode.GetBytes("\"authst\":\""),
+        Encoding.Unicode.GetBytes("\"authst\": \"")
     };
 
-    public static string ScanProcesses(string filter)
+    public static string[] ScanAllProcesses(string filter)
     {
+        var found = new HashSet<string>();
         Process[] procs;
         try { procs = Process.GetProcesses(); }
         catch (Exception ex) { throw new InvalidOperationException("Cannot enumerate processes: " + ex.Message); }
 
-        List<Process> candidates = new List<Process>();
+        var candidates = new List<Process>();
         foreach (Process p in procs)
         {
             try
@@ -96,33 +103,47 @@ public static class QQMusicAuthScanner
             return a.Id.CompareTo(b.Id);
         });
 
-        if (candidates.Count == 0) return null;
-        List<string> failures = new List<string>();
+        if (candidates.Count == 0) return new string[0];
+        var failures = new List<string>();
+        int opened = 0;
         foreach (Process p in candidates)
         {
             try
             {
-                string token = ScanPidInternal(p.Id);
-                if (token != null) return token;
+                ScanPidInternal(p.Id, found);
+                opened++;
             }
             catch (Exception ex)
             {
                 failures.Add("PID " + p.Id + ": " + ex.Message);
             }
+            finally
+            {
+                try { p.Dispose(); } catch { }
+            }
         }
-        if (failures.Count == candidates.Count)
+        if (opened == 0 && failures.Count == candidates.Count)
         {
             throw new UnauthorizedAccessException(String.Join(" | ", failures.ToArray()));
         }
-        return null;
+        return ToArray(found);
     }
 
-    public static string ScanPid(int pid)
+    public static string[] ScanAllPid(int pid)
     {
-        return ScanPidInternal(pid);
+        var found = new HashSet<string>();
+        ScanPidInternal(pid, found);
+        return ToArray(found);
     }
 
-    private static string ScanPidInternal(int pid)
+    private static string[] ToArray(HashSet<string> found)
+    {
+        string[] result = new string[found.Count];
+        found.CopyTo(result);
+        return result;
+    }
+
+    private static void ScanPidInternal(int pid, HashSet<string> found)
     {
         IntPtr h = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, false, pid);
         if (h == IntPtr.Zero)
@@ -162,9 +183,8 @@ public static class QQMusicAuthScanner
                             byte[] joined = new byte[carry.Length + n];
                             Buffer.BlockCopy(carry, 0, joined, 0, carry.Length);
                             Buffer.BlockCopy(buffer, 0, joined, carry.Length, n);
-                            string token = Extract(joined);
-                            if (token != null) return token;
-                            int keep = Math.Min(4096, joined.Length);
+                            ExtractAll(joined, found);
+                            int keep = Math.Min(CARRY, joined.Length);
                             carry = new byte[keep];
                             Buffer.BlockCopy(joined, joined.Length - keep, carry, 0, keep);
                         }
@@ -174,7 +194,6 @@ public static class QQMusicAuthScanner
                 if (next <= addr) break;
                 addr = next;
             }
-            return null;
         }
         finally
         {
@@ -182,34 +201,19 @@ public static class QQMusicAuthScanner
         }
     }
 
-    private static string Extract(byte[] data)
+    private static void ExtractAll(byte[] data, HashSet<string> found)
     {
-        for (int pi = 0; pi < 3; pi++)
+        for (int pi = 0; pi < patterns.Length; pi++)
         {
             byte[] pat = patterns[pi];
             int pos = 0;
             while ((pos = IndexOf(data, pat, pos)) >= 0)
             {
-                string tok = TokenAfterBytes(data, pos + pat.Length);
-                if (tok != null) return tok;
+                string tok = pi >= 3 ? TokenAfterUtf16(data, pos + pat.Length) : TokenAfterBytes(data, pos + pat.Length);
+                if (tok != null) found.Add(tok);
                 pos++;
             }
         }
-        byte[] u16 = patterns[3];
-        int upos = 0;
-        while ((upos = IndexOf(data, u16, upos)) >= 0)
-        {
-            int n = Math.Min(2048, data.Length - upos);
-            string text = Encoding.Unicode.GetString(data, upos, n);
-            int at = text.IndexOf("authst", StringComparison.Ordinal);
-            if (at >= 0)
-            {
-                string tok = TokenAfterString(text, at + 6);
-                if (tok != null) return tok;
-            }
-            upos += 2;
-        }
-        return null;
     }
 
     private static string TokenAfterBytes(byte[] data, int start)
@@ -227,29 +231,35 @@ public static class QQMusicAuthScanner
         return null;
     }
 
-    private static string TokenAfterString(string text, int start)
+    private static string TokenAfterUtf16(byte[] data, int start)
     {
         int i = start;
-        while (i < text.Length)
+        while (i + 1 < data.Length)
         {
-            char c = text[i];
-            if (c == ':' || c == '=' || c == ' ' || c == '\t' || c == '\\' || c == '"') i++;
+            char c = (char)(data[i] | (data[i + 1] << 8));
+            if (c == ':' || c == '=' || c == ' ' || c == '\t' || c == '\\' || c == '"') { i += 2; continue; }
+            break;
+        }
+        StringBuilder sb = new StringBuilder();
+        while (i + 1 < data.Length)
+        {
+            char c = (char)(data[i] | (data[i + 1] << 8));
+            if (IsTokenChar(c)) { sb.Append(c); i += 2; }
             else break;
         }
-        int s = i;
-        while (i < text.Length && IsTokenChar(text[i])) i++;
-        if (i - s > 20) return text.Substring(s, i - s);
-        return null;
+        return sb.Length > 20 ? sb.ToString() : null;
     }
 
     private static bool IsTokenByte(byte b)
     {
-        return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '-' || b == '_' || b == '=';
+        return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') ||
+               b == '-' || b == '_' || b == '=' || b == '+' || b == '/';
     }
 
     private static bool IsTokenChar(char c)
     {
-        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '=';
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+               c == '-' || c == '_' || c == '=' || c == '+' || c == '/';
     }
 
     private static int IndexOf(byte[] haystack, byte[] needle, int start)
@@ -271,12 +281,14 @@ Add-Type -TypeDefinition $source -Language CSharp
 
 try {
     if ($TargetPid -gt 0) {
-        $token = [QQMusicAuthScanner]::ScanPid($TargetPid)
+        $tokens = [QQMusicAuthScanner]::ScanAllPid($TargetPid)
     } else {
-        $token = [QQMusicAuthScanner]::ScanProcesses($ProcessName)
+        $tokens = [QQMusicAuthScanner]::ScanAllProcesses($ProcessName)
     }
-    if ([string]::IsNullOrEmpty($token)) { exit 2 }
-    [Console]::Out.WriteLine($token)
+    if ($null -eq $tokens -or $tokens.Count -eq 0) { exit 2 }
+    foreach ($token in $tokens) {
+        [Console]::Out.WriteLine($token)
+    }
     exit 0
 } catch [System.UnauthorizedAccessException] {
     [Console]::Error.WriteLine($_.Exception.Message)

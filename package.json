@@ -1,6 +1,6 @@
 {
   "name": "dsh-audio-converter",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "private": true,
   "description": "Decrypt QQ Music, NetEase Cloud Music, Kugou Music, and Kuwo Music encrypted audio and convert it into playable MP3, FLAC, WAV, M4A, OGG or the original codec, with an in-app converter page and agent tool.",
   "license": "MIT",
@@ -32,7 +32,7 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node --test test/client.test.mjs test/formats.test.mjs test/integration.test.mjs test/pipeline-formats.test.mjs test/qmc.test.mjs",
+    "test": "node --test test/authst.test.mjs test/client.test.mjs test/formats.test.mjs test/integration.test.mjs test/pipeline-formats.test.mjs test/qmc.test.mjs",
     "fetch:ffmpeg": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-ffmpeg.ps1",
     "pack:release": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/pack-release.ps1"
   },

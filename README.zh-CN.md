@@ -128,7 +128,7 @@ GitHub：[yunmeng07/dsh-audio-converter](https://github.com/yunmeng07/dsh-audio-
 ## 本地验证状态
 
 - 在 Windows 上用真实单曲完成 `.mflac` → MP3 / FLAC / WAV / M4A / OGG / original 全部格式转换，所有输出都通过完整解码校验；解密结果与独立实现逐字节一致。
-- 自动获取 QQ 音乐 ekey（内存读取已登录 QQ 音乐 + 官方 `GetEVkey` 接口）已验证。
+- 自动获取 QQ 音乐 ekey（内存读取已登录 QQ 音乐 + 官方 `GetEVkey` 接口）已验证。修复后会尝试内存中找到的多个 authst 候选；用 5 首真实 musicex 歌曲做同目录批量转 MP3，5 首全部通过完整解码校验。
 - 网易云 NCM 已用开源 `ncmdump` 项目的公开 `test.ncm` 样本验证：解密出的 FLAC 通过完整解码校验。
 - 酷狗 KGM/KGMA/VPR 的加密版本 2、3、4（T2、T3、公钥表方案）通过生成的样本测试；KGM 和 VPR 的输出还与独立实现逐字节对拍一致。
 - 酷我 KWM 的 Magic 头格式和旧版密钥恢复格式通过生成的样本测试。

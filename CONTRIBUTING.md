@@ -34,6 +34,9 @@ checkout directory. Do not hand-edit the profile's `package.json` or
   classification.
 - `test/formats.test.mjs`: NCM, KGM/KGMA/VPR (T2/T3/public-key schemes), and
   KWM (header-key/legacy recovered-key) decryption tests.
+- `test/authst.test.mjs`: authst candidate parsing/deduplication, ensuring all
+  scanned QQ Music tokens are retained and the longest candidates are tried
+  first.
 - `test/client.test.mjs`: client module registration, locale keys, and a
   no-DOM render of the converter page.
 - `test/integration.test.mjs`: FFmpeg conversion, QMC1 fixture, agent tool
