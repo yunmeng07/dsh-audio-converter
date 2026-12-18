@@ -2,6 +2,21 @@
 
 All notable changes to this plugin are documented here.
 
+## [1.3.0] - 2026-12-18
+
+### Added
+
+- Folder batches now include ordinary (unencrypted) audio in addition to encrypted files. Supported ordinary inputs: MP3, FLAC, WAV, M4A, AAC, OGG, Opus, WMA, AIFF/AIF, APE, and WavPack (`.wv`).
+- New output formats: AAC (ADTS `.aac`), Ogg Opus (`.opus`), and WMA (`.wma`).
+- Plain audio files that already match the requested output format are copied byte-for-byte into the output folder instead of being re-encoded; with an in-place output path the existing verified file is reused.
+- Nested output folders are excluded from the next folder scan to prevent re-converting previous results.
+- Audio-format detection now covers AAC ADTS, Monkey's Audio (APE), AIFF, and WavPack.
+- The page title/description now reflect ordinary audio conversion as well as encrypted conversion.
+
+### Notes
+
+- `original` performs no transcoding: encrypted files are decrypted, while ordinary files are copied to the output folder or reused in place.
+
 ## [1.2.0] - 2026-12-18
 
 ### Added

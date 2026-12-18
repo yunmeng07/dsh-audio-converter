@@ -50,15 +50,16 @@ reverse proxy and do not expose it to untrusted users.
 - Outputs are written to a temporary directory inside the target folder, fully
   decoded for verification, then renamed to a non-existing name. Source files
   and existing files are not overwritten.
-- Folder inputs only pick supported encrypted extensions (QQ Music, NetEase
+- Folder inputs pick supported encrypted extensions (QQ Music, NetEase
   NCM/UC, Kugou KGM/KGMA/VPR, Kuwo KWM, Xiami XM, Ximalaya X2M/X3M, Migu MG3D,
-  JOOX OFL_EN) and are capped at 200 files per call. Paths supplied by the user
-  are used as local filesystem paths; do not run the plugin with a path you do
-  not intend to process.
+  JOOX OFL_EN) and supported ordinary audio files, and are capped at 200 files
+  per call. Nested output folders are excluded from later scans. Paths supplied
+  by the user are used as local filesystem paths; do not run the plugin with a
+  path you do not intend to process.
 - The bundled FFmpeg is an external GPL executable, invoked with an argument
   array (not through a shell). Its license is in `bin/FFmpeg-LICENSE.txt`.
 
 ## Supported versions
 
 Security fixes target the latest released version of this plugin (currently
-1.2.x).
+1.3.x).

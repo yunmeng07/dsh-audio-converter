@@ -10,20 +10,22 @@
 
     const zh = {
       panelLabel: '音频转换',
-      title: '加密音频转换',
-      description: '把 QQ 音乐、网易云音乐、酷狗音乐、酷我音乐、虾米音乐、喜马拉雅、咪咕音乐和 JOOX 的加密音频解密并转换为可播放的音频文件。只有 QQ 音乐 musicex 格式需要 Windows 上已登录的 QQ 音乐客户端并请求官方 ekey；JOOX .ofl_en 需要安装 UUID；音频文件不会上传。',
+      title: '音频格式转换',
+      description: '把 QQ 音乐、网易云音乐、酷狗音乐、酷我音乐、虾米音乐、喜马拉雅、咪咕音乐和 JOOX 的加密音频解密并转换为可播放的音频文件，也支持普通音频在 MP3、FLAC、WAV、M4A、AAC、OGG、Opus、WMA、AIFF、APE、WavPack 等常见格式之间相互转换。只有 QQ 音乐 musicex 格式需要 Windows 上已登录的 QQ 音乐客户端并请求官方 ekey；JOOX .ofl_en 需要安装 UUID；音频文件不会上传。',
       inputLabel: '文件或文件夹路径（批量转换选文件夹）',
       inputPlaceholder: '例如 D:\\qq音乐\\VipSongsDownload\\歌曲.mflac',
-      inputHint: '粘贴本机完整路径（Windows“复制文件地址”带出的引号可以直接保留）。文件夹只查找并处理受支持的加密文件：.mflac、.mgg、.mmp4、.qmc*、.tkm、.ncm、.uc、.kwm、.kgm、.kgma、.vpr、.xm、.x2m、.x3m、.mg3d、.ofl_en。单个普通音频文件也可以转换。输出不会覆盖原文件或已有文件；QQ 音乐 musicex 需要时自动启动客户端。',
+      inputHint: '粘贴本机完整路径（Windows“复制文件地址”带出的引号可以直接保留）。文件夹会处理受支持的加密文件和普通音频（MP3、FLAC、WAV、M4A、AAC、OGG、Opus、WMA、AIFF、APE、WavPack）；已经是目标格式的普通音频会直接复制进输出目录，不会重复编码。加密后缀包括 .mflac、.mgg、.mmp4、.qmc*、.tkm、.ncm、.uc、.kwm、.kgm、.kgma、.vpr、.xm、.x2m、.x3m、.mg3d、.ofl_en。输出不会覆盖原文件或已有文件；QQ 音乐 musicex 需要时自动启动客户端。',
       formatLabel: '输出格式',
       'format.mp3': 'MP3（车载兼容最佳）',
       'format.flac': 'FLAC（无损）',
       'format.wav': 'WAV（无损 PCM）',
       'format.m4a': 'M4A（AAC）',
+      'format.aac': 'AAC（ADTS）',
       'format.ogg': 'OGG（Vorbis）',
-      'format.original': '原始格式（仅解密）',
-      formatHint: 'MP3 默认 44.1 kHz 立体声 CBR，适合老车机；“原始格式”只解密、不重新编码，仅适用于加密文件。',
-      originalPlainWarning: '“原始格式”只用于加密文件；普通音频请选择 MP3、FLAC、WAV、M4A 或 OGG。',
+      'format.opus': 'Opus（高压缩）',
+      'format.wma': 'WMA（Windows Media）',
+      'format.original': '原始格式（不转码）',
+      formatHint: 'MP3 默认 44.1 kHz 立体声 CBR，适合老车机；M4A、AAC、OGG、Opus、WMA 等有损格式可调码率；“原始格式”不重新编码：加密文件只解密，普通音频原样复制或原地复用。',
       bitrateLabel: '码率',
       'bitrate.320': '320 kbps（推荐）',
       'bitrate.256': '256 kbps',
@@ -53,20 +55,22 @@
 
     const en = {
       panelLabel: 'Audio converter',
-      title: 'Encrypted audio converter',
-      description: 'Decrypt encrypted audio from QQ Music, NetEase Cloud Music, Kugou Music, Kuwo Music, Xiami, Ximalaya, Migu Music, and JOOX and convert it into playable files. Only QQ Music musicex needs a logged-in Windows QQ Music client to request an ekey; JOOX .ofl_en needs its install UUID; audio files are never uploaded.',
+      title: 'Audio format converter',
+      description: 'Decrypt encrypted audio from QQ Music, NetEase Cloud Music, Kugou Music, Kuwo Music, Xiami, Ximalaya, Migu Music, and JOOX and convert it into playable files. Ordinary audio can also be converted between MP3, FLAC, WAV, M4A, AAC, OGG, Opus, WMA, AIFF, APE, and WavPack. Only QQ Music musicex needs a logged-in Windows QQ Music client to request an ekey; JOOX .ofl_en needs its install UUID; audio files are never uploaded.',
       inputLabel: 'File or folder path (use a folder for batch conversion)',
       inputPlaceholder: 'e.g. D:\\qqmusic\\VipSongsDownload\\song.mflac',
-      inputHint: 'Paste a full local path (quotes copied with “Copy as path” in Windows Explorer are fine). Folders are searched only for supported encrypted files: .mflac, .mgg, .mmp4, .qmc*, .tkm, .ncm, .uc, .kwm, .kgm, .kgma, .vpr, .xm, .x2m, .x3m, .mg3d, .ofl_en. A single ordinary audio file also works. Outputs never overwrite sources or existing files. QQ Music starts automatically when a musicex file needs it.',
+      inputHint: 'Paste a full local path (quotes copied with “Copy as path” in Windows Explorer are fine). Folders process supported encrypted files and ordinary audio files (MP3, FLAC, WAV, M4A, AAC, OGG, Opus, WMA, AIFF, APE, WavPack); ordinary audio already in the target format is copied into the output folder without re-encoding. Encrypted extensions include .mflac, .mgg, .mmp4, .qmc*, .tkm, .ncm, .uc, .kwm, .kgm, .kgma, .vpr, .xm, .x2m, .x3m, .mg3d, .ofl_en. Outputs never overwrite sources or existing files. QQ Music starts automatically when a musicex file needs it.',
       formatLabel: 'Output format',
       'format.mp3': 'MP3 (best car compatibility)',
       'format.flac': 'FLAC (lossless)',
       'format.wav': 'WAV (lossless PCM)',
       'format.m4a': 'M4A (AAC)',
+      'format.aac': 'AAC (ADTS)',
       'format.ogg': 'OGG (Vorbis)',
-      'format.original': 'Original format (decrypt only)',
-      formatHint: 'MP3 uses 44.1 kHz stereo CBR for older car stereos; “Original format” decrypts without re-encoding and applies only to encrypted files.',
-      originalPlainWarning: '“Original format” applies only to encrypted files; choose MP3, FLAC, WAV, M4A or OGG for ordinary audio.',
+      'format.opus': 'Opus (high compression)',
+      'format.wma': 'WMA (Windows Media)',
+      'format.original': 'Original format (no transcoding)',
+      formatHint: 'MP3 uses 44.1 kHz stereo CBR for older car stereos; M4A, AAC, OGG, Opus, and WMA are lossy formats with a bitrate option; “Original format” re-encodes nothing: encrypted files are decrypted and ordinary files are copied or reused unchanged.',
       bitrateLabel: 'Bitrate',
       'bitrate.320': '320 kbps (recommended)',
       'bitrate.256': '256 kbps',
@@ -167,8 +171,6 @@
       return text;
     }
 
-    const PLAIN_AUDIO_EXTENSION = /\.(mp3|flac|wav|m4a|ogg|wma)$/i;
-
     function basename(filePath) {
       const parts = String(filePath || '').split(/[\\/]/);
       return parts[parts.length - 1] || String(filePath || '');
@@ -225,9 +227,8 @@
       useEffect(() => () => {
         if (abortRef.current) abortRef.current.abort();
       }, []);
-      const lossy = format === 'mp3' || format === 'm4a' || format === 'ogg';
+      const lossy = ['mp3', 'm4a', 'aac', 'ogg', 'opus', 'wma'].includes(format);
       const normalizedInput = normalizeInputPath(input);
-      const originalBlocked = format === 'original' && PLAIN_AUDIO_EXTENSION.test(normalizedInput);
 
       function handleCancel() {
         if (abortRef.current) abortRef.current.abort();
@@ -239,10 +240,6 @@
         const wanted = normalizeInputPath(input);
         if (!wanted) {
           setError(t('errorInputRequired'));
-          return;
-        }
-        if (format === 'original' && PLAIN_AUDIO_EXTENSION.test(wanted)) {
-          setError(t('originalPlainWarning'));
           return;
         }
         const controller = new AbortController();
@@ -290,7 +287,7 @@
         }
       }
 
-      const formatOptions = ['mp3', 'flac', 'wav', 'm4a', 'ogg', 'original'].map((value) =>
+      const formatOptions = ['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'wma', 'original'].map((value) =>
         h('option', { key: value, value }, t(`format.${value}`)));
       const bitrateOptions = ['320', '256', '192', '128'].map((value) =>
         h('option', { key: value, value }, t(`bitrate.${value}`)));
@@ -316,7 +313,7 @@
       });
       const successCount = results.filter((result) => result.ok).length;
       const summaryLabel = successCount === 0 ? t('statusFailed') : t('statusDone');
-      const formatDescribedBy = originalBlocked ? 'dac-format-hint dac-original-warning' : 'dac-format-hint';
+      const formatDescribedBy = 'dac-format-hint';
 
       return h('div', { className: 'dac-page' },
         h('style', null, css),
@@ -342,8 +339,7 @@
                   onChange: (event) => setFormat(event.target.value), disabled: busy,
                   'aria-describedby': formatDescribedBy,
                 }, formatOptions),
-                h('div', { className: 'dac-hint', id: 'dac-format-hint' }, t('formatHint')),
-                originalBlocked ? h('div', { className: 'dac-warning', id: 'dac-original-warning', role: 'note' }, t('originalPlainWarning')) : null),
+                h('div', { className: 'dac-hint', id: 'dac-format-hint' }, t('formatHint'))),
               h('div', { className: 'dac-field' },
                 h('label', { className: 'dac-label', htmlFor: 'dac-bitrate' }, t('bitrateLabel')),
                 h('select', {
@@ -375,7 +371,7 @@
                 type: 'button', className: 'dac-button dac-button-secondary', onClick: handleCancel,
               }, t('cancelButton')) : null,
               h('button', {
-                type: 'submit', className: 'dac-button', disabled: busy || !normalizedInput || originalBlocked,
+                type: 'submit', className: 'dac-button', disabled: busy || !normalizedInput,
               }, busy ? t('converting') : t('convertButton')))),
           error ? h('div', { className: 'dac-error', role: 'alert' }, error) : null,
           busy ? h('div', { className: 'dac-status', role: 'status' }, t('convertingHint')) : null,

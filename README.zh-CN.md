@@ -4,7 +4,7 @@ GitHub：[yunmeng07/dsh-audio-converter](https://github.com/yunmeng07/dsh-audio-
 
 [English](README.md) | 简体中文
 
-一个 DeepSeek Harness 插件：把 QQ 音乐、网易云音乐、酷狗音乐、酷我音乐、虾米音乐、喜马拉雅、咪咕音乐和 JOOX 的加密音频解密，并转换成可播放的 MP3、FLAC、WAV、M4A、OGG 或原始格式。每个输出都会用 FFmpeg 完整解码校验；页面里可以直接试听转换结果。
+一个 DeepSeek Harness 插件：把 QQ 音乐、网易云音乐、酷狗音乐、酷我音乐、虾米音乐、喜马拉雅、咪咕音乐和 JOOX 的加密音频解密，也支持普通音频在 MP3、FLAC、WAV、M4A、AAC、OGG、Opus、WMA 之间相互转换（AIFF、APE、WavPack 可作为输入）。每个输出都会用 FFmpeg 完整解码校验；页面里可以直接试听转换结果。
 
 ## 安装
 
@@ -30,10 +30,10 @@ GitHub：[yunmeng07/dsh-audio-converter](https://github.com/yunmeng07/dsh-audio-
 
 1. 打开左侧栏的 **音频转换**。
 2. 粘贴本机文件或文件夹的完整路径（例如 `D:\qq音乐\VipSongsDownload\歌曲.mflac`）。Windows 资源管理器“复制文件地址”带出的外层引号会自动去掉。
-3. 选择输出格式；MP3 / M4A / OGG 还可选码率。
+3. 选择输出格式；MP3 / M4A / AAC / OGG / Opus / WMA 还可选码率。
 4. 点击 **开始转换**（转换中可点 **取消**）。结果会显示校验状态，并提供内嵌播放器试听。
 
-文件夹输入只递归查找受支持的加密文件：`.mflac`、`.mgg`、`.mmp4`、`.qmc*`、`.tkm`、`.ncm`、`.uc`、`.kwm`、`.kgm`、`.kgma`、`.vpr`、`.xm`、`.x2m`、`.x3m`、`.mg3d`、`.ofl_en`（以及多后缀 `.kgm.flac` / `.vpr.flac`），不会把普通音频一起转换。**批量转换直接填文件夹路径**：文件夹内所有受支持的加密文件都会递归处理（每次最多 200 个），并统一转换成所选的输出格式；文件夹里的普通音频会被跳过。单个普通音频文件也可以直接转换；普通音频请选择 MP3 / FLAC / WAV / M4A / OGG，`original` 仅用于加密文件。
+文件夹输入会处理受支持的加密文件和普通音频。加密后缀包括 `.mflac`、`.mgg`、`.mmp4`、`.qmc*`、`.tkm`、`.ncm`、`.uc`、`.kwm`、`.kgm`、`.kgma`、`.vpr`、`.xm`、`.x2m`、`.x3m`、`.mg3d`、`.ofl_en`（以及多后缀 `.kgm.flac` / `.vpr.flac`）；普通音频包括 `.mp3`、`.flac`、`.wav`、`.m4a`、`.aac`、`.ogg`、`.opus`、`.wma`、`.aiff`、`.aif`、`.ape`、`.wv`。**批量转换直接填文件夹路径**：文件夹内所有受支持的文件都会递归处理（每次最多 200 个），并统一转换成所选的输出格式。普通音频如果已经是目标格式，会直接按字节复制进输出目录，不重新编码；如果输出目录就是源目录，则校验后复用原文件。嵌套在输入目录里的输出目录会在下次扫描时排除。`original` 不做转码：加密文件只解密，普通音频原样复制或原地复用。
 
 ### 对话工具
 
@@ -46,12 +46,12 @@ GitHub：[yunmeng07/dsh-audio-converter](https://github.com/yunmeng07/dsh-audio-
 | 参数 | 说明 |
 |---|---|
 | `input` | 音频文件或文件夹的路径 |
-| `output_format` | `mp3`、`flac`、`wav`、`m4a`、`ogg` 或 `original` |
+| `output_format` | `mp3`、`flac`、`wav`、`m4a`、`aac`、`ogg`、`opus`、`wma` 或 `original` |
 | `output_dir` | 可选输出目录；默认写在各源文件旁边 |
-| `bitrate_kbps` | 可选 64–320，默认 320；只影响 MP3 / M4A / OGG |
+| `bitrate_kbps` | 可选 64–320，默认 320；只影响 MP3 / M4A / AAC / OGG / Opus / WMA |
 | `joox_uuid` | 可选的 32 位 JOOX 安装 UUID，仅转换 `.ofl_en` 时需要 |
 
-`original` 表示只解密、不重新编码：`.mflac` → FLAC，`.mgg` → OGG，`.mmp4` → M4A，旧版 `.qmc0`/`.qmc3` → MP3 等。
+`original` 表示不重新编码：`.mflac` → FLAC，`.mgg` → OGG，`.mmp4` → M4A，旧版 `.qmc0`/`.qmc3` → MP3；普通音频保持原格式（复制到输出目录或原地复用）。
 
 ## 支持的输入
 
@@ -67,7 +67,7 @@ GitHub：[yunmeng07/dsh-audio-converter](https://github.com/yunmeng07/dsh-audio-
 | 喜马拉雅 | `.x2m`、`.x3m` | Android 下载格式：前 1024 字节做置换和异或，离线 |
 | 咪咕音乐 | `.mg3d` | keyless 版本的密钥可从前 4 KiB 通过频率分析恢复，离线 |
 | JOOX | `.ofl_en` | `E!04`（V4）AES-128-ECB；需要 32 位 JOOX 安装 UUID |
-| 普通音频（仅文件输入） | `.flac`、`.mp3`、`.m4a`、`.ogg`、`.wav`、`.wma` | 用 FFmpeg 转换 |
+| 普通音频（单文件或文件夹批量） | `.mp3`、`.flac`、`.wav`、`.m4a`、`.aac`、`.ogg`、`.opus`、`.wma`、`.aiff`、`.aif`、`.ape`、`.wv` | 用 FFmpeg 转换；已经是目标格式的文件直接复制，不重复编码 |
 
 ### 已知限制
 
@@ -86,9 +86,12 @@ GitHub：[yunmeng07/dsh-audio-converter](https://github.com/yunmeng07/dsh-audio-
 | `mp3` | LAME CBR，44.1 kHz 立体声 | 老车机最稳妥，ID3v2.3 中文标签 |
 | `flac` | FLAC | 无损，保留采样率 |
 | `wav` | PCM 16-bit | 无损，保留采样率 |
-| `m4a` | AAC，44.1 kHz 立体声 | 新一些的车机/手机 |
+| `m4a` | MP4 容器 AAC，44.1 kHz 立体声 | 新一些的车机/手机 |
+| `aac` | ADTS AAC，44.1 kHz 立体声 | 普通 AAC 文件 |
 | `ogg` | Vorbis，44.1 kHz 立体声 | 体积较小 |
-| `original` | 源编码 | 仅解密，不转码 |
+| `opus` | Ogg Opus，48 kHz 立体声 | 压缩效率高 |
+| `wma` | Windows Media Audio 2，44.1 kHz 立体声 | 老式 Windows/车机 |
+| `original` | 源编码 | 不转码：加密文件仅解密，普通音频复制/原地复用 |
 
 ## 自动获取 QQ 音乐密钥的前提
 
@@ -151,7 +154,9 @@ JOOX `.ofl_en` 需要产生该文件的 JOOX App 的安装 UUID：
 - 酷我 KWM 的 Magic 头格式和旧版密钥恢复格式通过生成的样本测试。
 - 网易云 UC、虾米 XM、喜马拉雅 X2M/X3M、咪咕 MG3D、JOOX OFL_EN 的单元测试和生成样本转换测试通过；虾米和咪咕另用公开参考样本验证，解密出的 Ogg 通过 FFmpeg 完整解码校验；JOOX 用参考 `Hello World` 测试向量验证。
 - QQ 音乐旧版 QTag、QMC2-v1、QMC1（含 v1 footer）、普通音频、目录批处理均通过样本测试。
-- 混合格式目录批量转换（NCM/KGM/VPR/KWM 样本）通过测试；另外用真实 QQ 音乐 musicex、网易云 NCM、QQ 旧版 QTag、QMC1 四个文件做同目录批量转 MP3，全部通过校验，同目录里的普通 MP3 被正确跳过。
+- 混合格式目录批量转换（NCM/KGM/VPR/KWM 样本）通过测试；另外用真实 QQ 音乐 musicex、网易云 NCM、QQ 旧版 QTag、QMC1 四个文件做同目录批量转 MP3，全部通过校验。
+- 普通音频目录批处理通过：WAV 和 FLAC 一起转换，已经是目标格式的 FLAC 按字节复制，嵌套输出目录在下一轮扫描中排除，原地转换同格式文件时通过校验且不产生重复文件。
+- MP3、FLAC、WAV、M4A、AAC、OGG、Opus、WMA 输出在集成测试中全部通过 FFmpeg 完整解码校验。
 - Host 工具注册、HTTP 转码/试听路由的 Range、HEAD、404、跨源拒绝、取消中止已通过脚本测试。
 - **尚未验证**：各大平台各版本的真实设备文件（尤其是酷狗、酷我、虾米、喜马拉雅、咪咕、JOOX 的不同客户端版本）、真实 JOOX UUID、插件安装后在 DSH 页面中的真实渲染、槽位挂载、浅色/深色主题与各格式的浏览器内试听。请用你有权处理的文件和安装后的「音频转换」页面实际确认。
 - 仓库自带 `node --test` 自动化测试。测试不包含真实 QQ 音乐账号登录，自动取密钥的真实流程需要本机已登录的 QQ 音乐客户端。

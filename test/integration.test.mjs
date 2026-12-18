@@ -111,7 +111,7 @@ test('FFmpeg conversion, QMC1, tool, and HTTP routes', {
     await fs.writeFile(wavPath, makeWav());
     const outDir = path.join(tmp, 'out');
 
-    for (const format of ['mp3', 'flac', 'wav', 'm4a', 'ogg']) {
+    for (const format of ['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'wma']) {
       const outcome = await runConversion({
         input: wavPath,
         output_format: format,
@@ -192,10 +192,12 @@ test('FFmpeg conversion, QMC1, tool, and HTTP routes', {
       () => tools[0].execute({ input: wavPath, output_format: 'mp3', extra: 1 }, {}),
       /未知参数/,
     );
-    await assert.rejects(
-      () => tools[0].execute({ input: wavPath, output_format: 'original' }, {}),
-      /original/,
-    );
+    const originalCopy = await tools[0].execute({
+      input: wavPath,
+      output_format: 'original',
+      output_dir: path.join(tmp, 'original-out'),
+    }, {});
+    assert.match(originalCopy, /转换完成|已完成|校验通过/);
 
     const headers = { host: '127.0.0.1:56758', origin: 'http://127.0.0.1:56758' };
     const converted = await callRoute(convertRoute, {

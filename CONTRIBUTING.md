@@ -43,8 +43,9 @@ checkout directory. Do not hand-edit the profile's `package.json` or
   no-DOM render of the converter page.
 - `test/integration.test.mjs`: FFmpeg conversion, QMC1 fixture, agent tool
   validation, and HTTP convert/preview routes (skipped when FFmpeg is absent).
-- `test/pipeline-formats.test.mjs`: NCM/KGM/VPR/KWM fixtures through the full
-  `runConversion` pipeline (skipped when FFmpeg is absent).
+- `test/pipeline-formats.test.mjs`: NCM/KGM/VPR/KWM and added-format fixtures
+  through the full `runConversion` pipeline, plus ordinary-audio folder batches
+  and copy behavior (skipped when FFmpeg is absent).
 
 Automated tests do not sign in to QQ Music, do not include real platform audio,
 and do not include private ekeys. If you change the musicex key flow, test it

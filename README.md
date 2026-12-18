@@ -4,7 +4,7 @@ GitHub: [yunmeng07/dsh-audio-converter](https://github.com/yunmeng07/dsh-audio-c
 
 English | [简体中文](README.zh-CN.md)
 
-A DeepSeek Harness plugin that decrypts encrypted audio from QQ Music, NetEase Cloud Music, Kugou Music, Kuwo Music, Xiami, Ximalaya, Migu Music, and JOOX and converts it into playable MP3, FLAC, WAV, M4A, OGG, or the original codec. Every output is fully decoded with FFmpeg to verify it plays, and the in-app page can preview results directly.
+A DeepSeek Harness plugin that decrypts encrypted audio from QQ Music, NetEase Cloud Music, Kugou Music, Kuwo Music, Xiami, Ximalaya, Migu Music, and JOOX, and also converts ordinary audio between MP3, FLAC, WAV, M4A, AAC, OGG, Opus, and WMA (with AIFF, APE, and WavPack accepted as inputs). Every output is fully decoded with FFmpeg to verify it plays, and the in-app page can preview results directly.
 
 ## Install
 
@@ -30,10 +30,10 @@ If you prefer not to download FFmpeg, install it yourself and put it on `PATH`, 
 
 1. Open **Audio converter** in the left sidebar.
 2. Paste the full path of a local file or folder. Quotes copied with Windows Explorer's "Copy as path" are removed automatically.
-3. Choose an output format. MP3, M4A, and OGG also offer a bitrate.
+3. Choose an output format. MP3, M4A, AAC, OGG, Opus, and WMA also offer a bitrate.
 4. Click **Convert** (you can click **Cancel** while it runs). The results show verification status and provide an embedded player for preview.
 
-A folder input only processes supported encrypted files: `.mflac`, `.mgg`, `.mmp4`, `.qmc*`, `.tkm`, `.ncm`, `.uc`, `.kwm`, `.kgm`, `.kgma`, `.vpr`, `.xm`, `.x2m`, `.x3m`, `.mg3d`, `.ofl_en` (and multi-dot `.kgm.flac` / `.vpr.flac`). **For batch conversion, enter a folder**: every supported encrypted file inside is processed recursively (up to 200 files per call) into the same selected output format. Ordinary audio files in the folder are skipped. A single ordinary audio file can also be converted; for ordinary audio choose MP3, FLAC, WAV, M4A, or OGG. `original` is only for encrypted files.
+A folder input processes supported encrypted files and ordinary audio files. Encrypted extensions: `.mflac`, `.mgg`, `.mmp4`, `.qmc*`, `.tkm`, `.ncm`, `.uc`, `.kwm`, `.kgm`, `.kgma`, `.vpr`, `.xm`, `.x2m`, `.x3m`, `.mg3d`, `.ofl_en` (and multi-dot `.kgm.flac` / `.vpr.flac`). Ordinary audio extensions: `.mp3`, `.flac`, `.wav`, `.m4a`, `.aac`, `.ogg`, `.opus`, `.wma`, `.aiff`, `.aif`, `.ape`, `.wv`. **For batch conversion, enter a folder**: every supported file inside is processed recursively (up to 200 files per call) into the same selected output format. Ordinary files already in the target format are copied byte-for-byte into the output folder instead of being re-encoded; if the output folder is the source folder, the existing file is verified and reused. Nested output folders are excluded from the next scan. `original` performs no transcoding: encrypted files are decrypted, and ordinary files are copied or reused unchanged.
 
 ### Agent tool
 
@@ -46,12 +46,12 @@ Parameters:
 | Parameter | Description |
 |---|---|
 | `input` | Path to an audio file or folder |
-| `output_format` | `mp3`, `flac`, `wav`, `m4a`, `ogg`, or `original` |
+| `output_format` | `mp3`, `flac`, `wav`, `m4a`, `aac`, `ogg`, `opus`, `wma`, or `original` |
 | `output_dir` | Optional output folder; defaults to the source file's folder |
-| `bitrate_kbps` | Optional 64–320, default 320; affects MP3 / M4A / OGG only |
+| `bitrate_kbps` | Optional 64–320, default 320; affects MP3 / M4A / AAC / OGG / Opus / WMA only |
 | `joox_uuid` | Optional 32-character JOOX install UUID, required only for `.ofl_en` |
 
-`original` decrypts without re-encoding: `.mflac` → FLAC, `.mgg` → OGG, `.mmp4` → M4A, legacy `.qmc0`/`.qmc3` → MP3, and so on.
+`original` performs no transcoding: `.mflac` → FLAC, `.mgg` → OGG, `.mmp4` → M4A, legacy `.qmc0`/`.qmc3` → MP3, and ordinary audio keeps its original format (copied or reused in place).
 
 ## Supported inputs
 
@@ -67,7 +67,7 @@ Parameters:
 | Ximalaya | `.x2m`, `.x3m` | Android download format: 1024-byte scramble/XOR header, offline |
 | Migu Music | `.mg3d` | keyless variant: key recovered from the first 4 KiB by frequency analysis, offline |
 | JOOX | `.ofl_en` | `E!04` (V4) AES-128-ECB; needs the 32-character JOOX install UUID |
-| Ordinary audio (single file only) | `.flac`, `.mp3`, `.m4a`, `.ogg`, `.wav`, `.wma` | converted with FFmpeg |
+| Ordinary audio (single file or folder batch) | `.mp3`, `.flac`, `.wav`, `.m4a`, `.aac`, `.ogg`, `.opus`, `.wma`, `.aiff`, `.aif`, `.ape`, `.wv` | converted with FFmpeg; same-format files are copied instead of re-encoded |
 
 ### Known limitations
 
@@ -86,9 +86,12 @@ Parameters:
 | `mp3` | LAME CBR, 44.1 kHz stereo | Most compatible with older car stereos; ID3v2.3 tags |
 | `flac` | FLAC | Lossless; keeps the source sample rate |
 | `wav` | PCM 16-bit | Lossless; keeps the source sample rate |
-| `m4a` | AAC, 44.1 kHz stereo | Newer car stereos and phones |
+| `m4a` | AAC in MP4, 44.1 kHz stereo | Newer car stereos and phones |
+| `aac` | AAC in ADTS, 44.1 kHz stereo | Plain AAC files |
 | `ogg` | Vorbis, 44.1 kHz stereo | Smaller files |
-| `original` | Source codec | Decrypt only; no transcoding |
+| `opus` | Ogg Opus, 48 kHz stereo | High compression efficiency |
+| `wma` | Windows Media Audio 2, 44.1 kHz stereo | Older Windows/car systems |
+| `original` | Source codec | No transcoding: encrypted files are decrypted; ordinary files are copied/reused |
 
 ## Automatic QQ Music key retrieval
 
@@ -151,7 +154,9 @@ Optional fields:
 - KWM header-key and legacy recovered-key layouts passed generated-fixture tests.
 - NetEase UC, Xiami XM, Ximalaya X2M/X3M, Migu MG3D, and JOOX OFL_EN passed unit tests and generated-fixture conversion tests. Xiami and Migu were also checked with public reference fixtures; the decrypted Ogg output passed full FFmpeg decode verification. JOOX was checked with the reference `Hello World` vector.
 - Legacy QQ Music QTag, QMC2-v1, QMC1 (including v1 footer), ordinary audio, and folder batches passed fixture tests.
-- Mixed-format folder batches (NCM/KGM/VPR/KWM fixtures) passed, and a real-file batch containing QQ Music musicex, NCM, legacy QTag, and QMC1 files converted all four files to MP3 with verification; an ordinary MP3 placed in the same folder was skipped.
+- Mixed-format folder batches (NCM/KGM/VPR/KWM fixtures) passed, and a real-file batch containing QQ Music musicex, NCM, legacy QTag, and QMC1 files converted all four files to MP3 with verification.
+- Ordinary-audio folder batches passed: WAV and FLAC files converted together, a FLAC file already in the target format was copied byte-for-byte, nested output folders were excluded on the next run, and in-place same-format conversion was verified without creating duplicates.
+- MP3, FLAC, WAV, M4A, AAC, OGG, Opus, and WMA outputs all passed FFmpeg full-decode verification in the integration test.
 - Host tool registration and the HTTP convert/preview routes passed tests for Range, HEAD, 404, cross-origin rejection, and cancellation.
 - **Not yet verified**: real-device NCM/KGM/KGMA/VPR/KWM/UC/XM/X2M/X3M/MG3D/OFL_EN files from every platform variant, real JOOX UUIDs, the installed DSH page rendering, slot registration, light/dark themes, and in-browser preview for every format. Confirm these with files you are allowed to process and in the **Audio converter** page after installation.
 

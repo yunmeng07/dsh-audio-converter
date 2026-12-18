@@ -17,14 +17,14 @@ export function normalizeConfig(raw = {}) {
   };
 }
 
-const INPUT_DESCRIPTION = 'Absolute path to an encrypted audio file, an ordinary audio file, or a folder of encrypted files. Supported encrypted formats include QQ Music (.mflac/.mgg/.mmp4/.qmc*/.tkm), NetEase Cloud Music (.ncm/.uc), Kugou (.kgm/.kgma/.vpr; .kgg v5 is not supported), Kuwo (.kwm), Xiami (.xm), Ximalaya (.x2m/.x3m), Migu (.mg3d), and JOOX (.ofl_en). Folders are scanned recursively for supported encrypted files.';
+const INPUT_DESCRIPTION = 'Absolute path to an encrypted audio file, an ordinary audio file, or a folder of audio files. Supported encrypted formats include QQ Music (.mflac/.mgg/.mmp4/.qmc*/.tkm), NetEase Cloud Music (.ncm/.uc), Kugou (.kgm/.kgma/.vpr; .kgg v5 is not supported), Kuwo (.kwm), Xiami (.xm), Ximalaya (.x2m/.x3m), Migu (.mg3d), and JOOX (.ofl_en). Ordinary MP3/FLAC/WAV/M4A/AAC/OGG/Opus/WMA/AIFF/APE/WavPack files are also accepted. Folders are scanned recursively for supported encrypted and ordinary audio files.';
 
 export function createConverterTool(config) {
   return {
     name: 'convert_encrypted_audio',
     description: [
-      'Convert encrypted audio from QQ Music, NetEase Cloud Music, Kugou Music, Kuwo Music, Xiami, Ximalaya, Migu, and JOOX into a playable file in a chosen format.',
-      'QQ Music: QMC2 musicex/legacy QTag/QMC2-v1 and QMC1 (including .qmc4/.qmc6/.qmc8/.tkm). NetEase Cloud Music: NCM and UC cache. Kugou: KGM/KGMA/VPR versions 1-4 (KGG v5 is not supported). Kuwo: KWM. Xiami: XM. Ximalaya: X2M/X3M. Migu: MG3D keyless. JOOX: OFL_EN V4, which needs the 32-character JOOX install UUID. Ordinary audio input is also accepted.',
+      'Convert encrypted or ordinary audio into a playable file in a chosen format.',
+      'QQ Music: QMC2 musicex/legacy QTag/QMC2-v1 and QMC1 (including .qmc4/.qmc6/.qmc8/.tkm). NetEase Cloud Music: NCM and UC cache. Kugou: KGM/KGMA/VPR versions 1-4 (KGG v5 is not supported). Kuwo: KWM. Xiami: XM. Ximalaya: X2M/X3M. Migu: MG3D keyless. JOOX: OFL_EN V4, which needs the 32-character JOOX install UUID. Ordinary audio input is also accepted, and folder batches include ordinary audio alongside encrypted files.',
       'Only QQ Music musicex needs an ekey from a logged-in Windows QQ Music client; JOOX OFL_EN needs the install UUID. The other formats are decrypted offline.',
       'Every output is fully decoded with FFmpeg to verify it is playable. Source files stay unchanged and existing files are never overwritten.',
     ].join(' '),
@@ -34,8 +34,8 @@ export function createConverterTool(config) {
         input: { type: 'string', description: INPUT_DESCRIPTION },
         output_format: {
           type: 'string',
-          enum: ['mp3', 'flac', 'wav', 'm4a', 'ogg', 'original'],
-          description: 'Output format. mp3 is the most compatible for car stereos; flac/wav are lossless; m4a is AAC; ogg is Vorbis; original decrypts without decoding or re-encoding and keeps the source codec (encrypted input only).',
+          enum: ['mp3', 'flac', 'wav', 'm4a', 'aac', 'ogg', 'opus', 'wma', 'original'],
+          description: 'Output format. mp3 is the most compatible for car stereos; flac/wav are lossless; m4a is AAC in MP4; aac is ADTS AAC; ogg is Vorbis; opus is Ogg Opus; wma is Windows Media Audio; original does not re-encode: encrypted files are decrypted only, ordinary files are copied or reused unchanged.',
         },
         output_dir: {
           type: 'string',
@@ -43,7 +43,7 @@ export function createConverterTool(config) {
         },
         bitrate_kbps: {
           type: 'integer',
-          description: 'Bitrate for lossy formats (mp3, m4a, ogg): 64–320 kbps. Defaults to 320. Ignored for flac, wav and original.',
+          description: 'Bitrate for lossy formats (mp3, m4a, aac, ogg, opus, wma): 64–320 kbps. Defaults to 320. Ignored for flac, wav and original.',
         },
         joox_uuid: {
           type: 'string',
@@ -66,7 +66,7 @@ export function createConverterTool(config) {
         if (!allowed.has(key)) throw new Error(`未知参数：${key}`);
       }
       if (typeof args.input !== 'string' || !args.input.trim()) throw new Error('input 必须是非空的文件或文件夹路径。');
-      if (typeof args.output_format !== 'string') throw new Error('output_format 必须是 mp3、flac、wav、m4a、ogg 或 original。');
+      if (typeof args.output_format !== 'string') throw new Error('output_format 必须是 mp3、flac、wav、m4a、aac、ogg、opus、wma 或 original。');
       if (args.output_dir !== undefined && (typeof args.output_dir !== 'string' || !args.output_dir.trim())) {
         throw new Error('output_dir 必须是非空字符串（省略则输出到源文件目录）。');
       }

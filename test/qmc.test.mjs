@@ -10,6 +10,7 @@ import {
   decryptQmc2WithEkey,
   inspectEncryptedInput,
   isEncryptedFileName,
+  isPlainAudioFileName,
 } from '../lib/qmc.js';
 import { KGM_MAGIC, KWM_MAGIC_1, NCM_MAGIC, VPR_MAGIC } from '../lib/magic.js';
 
@@ -18,6 +19,10 @@ test('detectFormat recognizes standard audio headers', () => {
   assert.equal(detectFormat(Buffer.from('OggSxxxxxxxx')), 'ogg');
   assert.equal(detectFormat(Buffer.from('0000ftypM4A ')), 'm4a');
   assert.equal(detectFormat(Buffer.from('ID3\x04xxxxxxxx')), 'mp3');
+  assert.equal(detectFormat(Buffer.from([0xff, 0xf1, 0x50, 0x80])), 'aac');
+  assert.equal(detectFormat(Buffer.from('MAC xxxxxxxx')), 'ape');
+  assert.equal(detectFormat(Buffer.concat([Buffer.from('FORM'), Buffer.alloc(4), Buffer.from('AIFF')])), 'aiff');
+  assert.equal(detectFormat(Buffer.from('wvpkxxxxxxxx')), 'wv');
   assert.equal(detectFormat(Buffer.from([0xff, 0xfb, 0x90, 0x00])), 'mp3');
   assert.equal(detectFormat(Buffer.from('RIFF0000WAVE')), 'wav');
   assert.equal(detectFormat(Buffer.from('not audio')), 'bin');
@@ -201,6 +206,14 @@ test('classifies UC, Xiami, Ximalaya, Migu, JOOX, and additional QQ extensions',
     assert.equal(isEncryptedFileName('song.qmc8'), true);
     assert.equal(isEncryptedFileName('song.tkm'), true);
     assert.equal(isEncryptedFileName('song.uc!'), false);
+    assert.equal(isPlainAudioFileName('song.mp3'), true);
+    assert.equal(isPlainAudioFileName('song.aac'), true);
+    assert.equal(isPlainAudioFileName('song.opus'), true);
+    assert.equal(isPlainAudioFileName('song.ape'), true);
+    assert.equal(isPlainAudioFileName('song.aiff'), true);
+    assert.equal(isPlainAudioFileName('song.wv'), true);
+    assert.equal(isPlainAudioFileName('song.mflac'), false);
+    assert.equal(isPlainAudioFileName('song.txt'), false);
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }

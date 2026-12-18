@@ -175,12 +175,91 @@ test('runConversion pipeline decrypts NCM, KGM, VPR, and KWM fixtures', {
       bitrate_kbps: 128,
     }, { config: {} });
     assert.equal(batch.ok, true);
-    assert.equal(batch.results.length, 4);
-    assert.equal(batch.successCount, 4);
-    assert.equal(batch.results.some((r) => r.input.endsWith('ordinary-audio.wav')), false);
+    assert.equal(batch.results.length, 5);
+    assert.equal(batch.successCount, 5);
+    assert.equal(batch.results.some((r) => r.input.endsWith('ordinary-audio.wav')), true);
     assert.equal(batch.results.every((r) => r.verified), true);
     const batchOutputs = (await fs.readdir(batchOut)).filter((name) => name.endsWith('.mp3'));
-    assert.equal(batchOutputs.length, 4);
+    assert.equal(batchOutputs.length, 5);
+  } finally {
+    await fs.rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test('ordinary audio folder batches copy same-format files and exclude nested output folders', {
+  skip: ffmpegAvailable ? false : 'FFmpeg not available; run scripts/fetch-ffmpeg.ps1 or install ffmpeg',
+}, async () => {
+  const testRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'test-output');
+  await fs.mkdir(testRoot, { recursive: true });
+  const tmp = await fs.mkdtemp(path.join(testRoot, 'plain-'));
+  try {
+    const wavPath = path.join(tmp, 'source.wav');
+    const flacPath = path.join(tmp, 'source.flac');
+    await fs.writeFile(wavPath, makeWav({ seconds: 0.3 }));
+    const encoded = await runProcess(ffmpeg, [
+      '-y', '-hide_banner', '-loglevel', 'error', '-i', wavPath, '-c:a', 'flac', flacPath,
+    ], { timeoutMs: 60000 });
+    assert.equal(encoded.code, 0);
+    const originalFlac = await fs.readFile(flacPath);
+
+    const plainDir = path.join(tmp, 'plain');
+    await fs.mkdir(plainDir);
+    const ordinaryWav = path.join(plainDir, 'ordinary.wav');
+    const sameFormat = path.join(plainDir, 'same-format.flac');
+    await fs.copyFile(wavPath, ordinaryWav);
+    await fs.copyFile(flacPath, sameFormat);
+    await fs.writeFile(path.join(plainDir, 'notes.txt'), 'not audio');
+    const outDir = path.join(plainDir, 'converted');
+
+    const first = await runConversion({
+      input: plainDir,
+      output_format: 'flac',
+      output_dir: outDir,
+    }, { config: {} });
+    assert.equal(first.ok, true);
+    assert.equal(first.results.length, 2);
+    assert.equal(first.successCount, 2);
+    const copied = first.results.find((result) => result.input === sameFormat);
+    assert.ok(copied);
+    assert.equal(copied.format, 'flac');
+    assert.equal(sha256(await fs.readFile(copied.output)), sha256(originalFlac));
+    const outputsAfterFirst = await fs.readdir(outDir);
+    assert.equal(outputsAfterFirst.length, 2);
+
+    // A nested output folder from the previous run is excluded from the next scan.
+    const second = await runConversion({
+      input: plainDir,
+      output_format: 'flac',
+      output_dir: outDir,
+    }, { config: {} });
+    assert.equal(second.ok, true);
+    assert.equal(second.results.length, 2);
+    assert.equal(second.results.every((result) => !result.input.startsWith(outDir)), true);
+    assert.equal((await fs.readdir(outDir)).length, 4);
+
+    // Same-format single-file conversion into the source folder is a verified no-op.
+    const before = (await fs.readdir(plainDir)).length;
+    const noop = await runConversion({
+      input: sameFormat,
+      output_format: 'flac',
+      output_dir: plainDir,
+    }, { config: {} });
+    assert.equal(noop.ok, true);
+    assert.equal(noop.results[0].output, sameFormat);
+    assert.equal(noop.results[0].verified, true);
+    assert.equal((await fs.readdir(plainDir)).length, before);
+
+    // "original" for ordinary input keeps the source bytes and extension.
+    const originalOut = path.join(tmp, 'original-out');
+    const original = await runConversion({
+      input: ordinaryWav,
+      output_format: 'original',
+      output_dir: originalOut,
+    }, { config: {} });
+    assert.equal(original.ok, true);
+    assert.equal(original.results[0].verified, true);
+    assert.equal(path.extname(original.results[0].output), '.wav');
+    assert.equal(sha256(await fs.readFile(original.results[0].output)), sha256(await fs.readFile(ordinaryWav)));
   } finally {
     await fs.rm(tmp, { recursive: true, force: true });
   }

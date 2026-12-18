@@ -60,7 +60,8 @@ test('client module registers its slots, locale keys, and renderable page', asyn
   const keysUsed = new Set();
   for (const match of source.matchAll(/\bt\('([^']+)'\)/g)) keysUsed.add(match[1]);
   for (const key of [
-    'format.mp3', 'format.flac', 'format.wav', 'format.m4a', 'format.ogg', 'format.original',
+    'format.mp3', 'format.flac', 'format.wav', 'format.m4a', 'format.aac', 'format.ogg',
+    'format.opus', 'format.wma', 'format.original',
     'bitrate.320', 'bitrate.256', 'bitrate.192', 'bitrate.128',
   ]) keysUsed.add(key);
   const missing = [...keysUsed].filter((key) => !(key in dicts.zh) || !(key in dicts.en));
@@ -80,7 +81,7 @@ test('client module registers its slots, locale keys, and renderable page', asyn
   const tree = mainReg.component(injected);
   const serialized = JSON.stringify(tree, (key, value) => (typeof value === 'function' ? '[fn]' : value));
   assert.equal(tree.type, 'div');
-  assert.match(serialized, /加密音频转换/);
+  assert.match(serialized, /音频格式转换/);
   assert.match(serialized, /开始转换/);
   assert.match(serialized, /输出格式/);
   assert.match(serialized, /dac-page/);
