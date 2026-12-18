@@ -1,0 +1,153 @@
+# dsh-audio-converter
+
+GitHub: [yunmeng07/dsh-audio-converter](https://github.com/yunmeng07/dsh-audio-converter)
+
+English | [简体中文](README.zh-CN.md)
+
+A DeepSeek Harness plugin that decrypts encrypted music from QQ Music, NetEase Cloud Music, Kugou Music, and Kuwo Music and converts it into playable MP3, FLAC, WAV, M4A, OGG, or the original codec. Every output is fully decoded with FFmpeg to verify it plays, and the in-app page can preview results directly.
+
+## Install
+
+### Recommended: release package
+
+1. Download the latest `dsh-audio-converter-v*.zip` from the GitHub [Releases](https://github.com/yunmeng07/dsh-audio-converter/releases/latest) page.
+2. Extract it to a permanent location. The folder should contain `package.json`, `index.js`, and `bin/ffmpeg.exe`.
+3. In DSH, open **Plugins → Add plugin** in the left sidebar and select the extracted `dsh-audio-converter` folder.
+
+The release package includes a Windows x64 FFmpeg build. After installation, **Audio converter** appears in the left sidebar. Refresh the page or reopen DSH if it does not show up immediately.
+
+### From source
+
+1. Clone the repository.
+2. In Windows PowerShell, run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/fetch-ffmpeg.ps1`. The script fetches FFmpeg into `bin/ffmpeg.exe` through `ffmpeg-static@5.3.0`.
+3. In **Plugins → Add plugin**, select the repository root.
+
+If you prefer not to download FFmpeg, install it yourself and put it on `PATH`, or set `ffmpegPath` in the plugin config. Automatic QQ Music key retrieval is currently Windows-only.
+
+## Usage
+
+### Page
+
+1. Open **Audio converter** in the left sidebar.
+2. Paste the full path of a local file or folder. Quotes copied with Windows Explorer's "Copy as path" are removed automatically.
+3. Choose an output format. MP3, M4A, and OGG also offer a bitrate.
+4. Click **Convert** (you can click **Cancel** while it runs). The results show verification status and provide an embedded player for preview.
+
+A folder input only processes supported encrypted files: `.mflac`, `.mgg`, `.mmp4`, `.qmc*`, `.ncm`, `.kwm`, `.kgm`, `.kgma`, `.vpr` (and multi-dot `.kgm.flac` / `.vpr.flac`). **For batch conversion, enter a folder**: every supported encrypted file inside is processed recursively (up to 200 files per call) into the same selected output format. Ordinary audio files in the folder are skipped. A single ordinary audio file can also be converted; for ordinary audio choose MP3, FLAC, WAV, M4A, or OGG. `original` is only for encrypted files.
+
+### Agent tool
+
+The plugin registers the tool `convert_encrypted_audio`. For example:
+
+> Use the audio converter plugin to convert the encrypted songs in `D:\qqmusic\VipSongsDownload` to MP3 at 320 kbps.
+
+Parameters:
+
+| Parameter | Description |
+|---|---|
+| `input` | Path to an audio file or folder |
+| `output_format` | `mp3`, `flac`, `wav`, `m4a`, `ogg`, or `original` |
+| `output_dir` | Optional output folder; defaults to the source file's folder |
+| `bitrate_kbps` | Optional 64–320, default 320; affects MP3 / M4A / OGG only |
+
+`original` decrypts without re-encoding: `.mflac` → FLAC, `.mgg` → OGG, `.mmp4` → M4A, legacy `.qmc0`/`.qmc3` → MP3, and so on.
+
+## Supported inputs
+
+| Platform | Extensions | Notes |
+|---|---|---|
+| QQ Music | `.mflac`, `.mgg`, `.mmp4` | musicex/QMC2; key is fetched from a logged-in QQ Music client |
+| QQ Music legacy | `.mflac`, `.mflac0`, `.mflach`, `.mgg`, `.mgg0`, `.mgg1`, `.mggl`, `.mmp4` | QTag / QMC2-v1; key is embedded, offline |
+| QQ Music QMC1 | `.qmc0`, `.qmc2`, `.qmc3`, `.qmcogg`, `.qmcflac` | fixed cipher, offline |
+| NetEase Cloud Music | `.ncm` | AES-protected key + 256-byte stream cipher, offline |
+| Kugou Music | `.kgm`, `.kgma`, `.vpr`, `.kgm.flac`, `.vpr.flac` | encryption versions 1–4 (public-key / T2 / T3 schemes), offline |
+| Kuwo Music | `.kwm` | header-key format and legacy recovered-key layout; variants not covered by these two layouts are unsupported |
+| Ordinary audio (single file only) | `.flac`, `.mp3`, `.m4a`, `.ogg`, `.wav`, `.wma` | converted with FFmpeg |
+
+### Known limitations
+
+- Kugou **KGG / encryption version 5** is not supported: its key lives in the Kugou client database and is not present in the file.
+- QQ Music musicex key retrieval is Windows-only and depends on QQ Music client internals; a client update can break it. `DSH_QQMUSIC_EKEY` is a fallback.
+- Kuwo KWM and Kugou KGM have multiple historical variants. The supported variants are validated against fixtures and reference implementations, but a file from a newer client may use an unknown variant and fail with a clear error.
+- Separate vendor metadata blocks (for example the NCM JSON metadata/cover block) are not imported; title/artist tags are preserved only when they are already embedded in the decrypted audio stream.
+
+## Output formats
+
+| Format | Encoding | Notes |
+|---|---|---|
+| `mp3` | LAME CBR, 44.1 kHz stereo | Most compatible with older car stereos; ID3v2.3 tags |
+| `flac` | FLAC | Lossless; keeps the source sample rate |
+| `wav` | PCM 16-bit | Lossless; keeps the source sample rate |
+| `m4a` | AAC, 44.1 kHz stereo | Newer car stereos and phones |
+| `ogg` | Vorbis, 44.1 kHz stereo | Smaller files |
+| `original` | Source codec | Decrypt only; no transcoding |
+
+## Automatic QQ Music key retrieval
+
+Only QQ Music musicex files need an ekey tied to a QQ Music account. NCM, KGM/KGMA/VPR, KWM, and legacy QQ Music embedded-key files are decrypted offline.
+
+- Automatic retrieval supports **Windows only** and requires a logged-in QQ Music desktop client.
+- The plugin reads QQ Music's current login token from the process memory and asks Tencent's official QQ Music API at `u.y.qq.com` for the ekey of that track.
+- If QQ Music is not running, the plugin starts it automatically by default (`autoStartQQMusic: true`) and waits for login state.
+- QQ Music and DSH must run at the same privilege level (both normal, or both elevated).
+- If the login has expired, sign in to QQ Music again and retry.
+- For troubleshooting, the environment variable `DSH_QQMUSIC_EKEY` can supply a matching ekey for the file (it is not written to the session or logs).
+
+- Automatic retrieval supports **Windows only** and requires a logged-in QQ Music desktop client.
+- The plugin reads QQ Music's current login token from the process memory and asks Tencent's official QQ Music API at `u.y.qq.com` for the ekey of that track.
+- If QQ Music is not running, the plugin starts it automatically by default (`autoStartQQMusic: true`) and waits for login state.
+- QQ Music and DSH must run at the same privilege level (both normal, or both elevated).
+- If the login has expired, sign in to QQ Music again and retry.
+- For troubleshooting, the environment variable `DSH_QQMUSIC_EKEY` can supply a matching ekey for the file (it is not written to the session or logs).
+
+## Configuration
+
+Defaults in `cordis.patch.yml`:
+
+```yaml
+- insert:
+    - id: audio-converter
+      name: dsh-audio-converter
+      config:
+        autoStartQQMusic: true
+        authWaitMs: 30000
+```
+
+Optional fields:
+
+| Field | Default | Description |
+|---|---|---|
+| `autoStartQQMusic` | `true` | Start QQ Music when it is not running |
+| `authWaitMs` | `30000` | Milliseconds to wait for QQ Music's login state |
+| `qqmusicPath` | auto-detected | Full path to `QQMusic.exe` |
+| `ffmpegPath` | bundled / PATH | Custom FFmpeg executable path |
+
+## Verification and privacy
+
+- Every output is fully decoded (`ffmpeg -xerror -f null -`) before being returned; a file that fails verification is not reported as a successful result.
+- Outputs use a temporary file and an atomic rename. The source file and existing same-name files are never overwritten.
+- Preview uses private local routes with random playback IDs and does not expose arbitrary file paths.
+- Login tokens stay in memory only, are never written to disk, and do not appear in the UI or tool results. Audio files are never uploaded.
+- Only QQ Music musicex uses the network: when fetching an ekey, the plugin sends the current login token (`authst`), account `uin`, song MID, and resource filename to Tencent's official QQ Music API at `u.y.qq.com` solely to obtain that file's ekey. NCM, KGM/KGMA/VPR, KWM, and embedded-key QQ Music formats are decrypted entirely offline.
+- Automatic key retrieval depends on QQ Music client internals and can break when the client changes. `DSH_QQMUSIC_EKEY` is a fallback.
+- Only process local files you have the right to use.
+
+## Local verification status
+
+- Real QQ Music `.mflac` files were tested on Windows through MP3, FLAC, WAV, M4A, OGG, and original output. Every output passed full decode verification, and decryption matched an independent implementation byte for byte.
+- Automatic QQ Music ekey retrieval (process-memory scan of a logged-in QQ Music client + official `GetEVkey` API) was verified.
+- NCM decryption was verified with the public `test.ncm` fixture from the open-source `ncmdump` project: the decrypted FLAC passed full decode verification.
+- KGM/KGMA/VPR versions 2, 3, and 4 (T2, T3, and public-key ciphers) passed generated-fixture tests; the KGM and VPR decryption output was also cross-checked byte for byte against an independent implementation.
+- KWM header-key and legacy recovered-key layouts passed generated-fixture tests.
+- Legacy QQ Music QTag, QMC2-v1, QMC1 (including v1 footer), ordinary audio, and folder batches passed fixture tests.
+- Mixed-format folder batches (NCM/KGM/VPR/KWM fixtures) passed, and a real-file batch containing QQ Music musicex, NCM, legacy QTag, and QMC1 files converted all four files to MP3 with verification; an ordinary MP3 placed in the same folder was skipped.
+- Host tool registration and the HTTP convert/preview routes passed tests for Range, HEAD, 404, cross-origin rejection, and cancellation.
+- **Not yet verified**: real-device NCM/KGM/KGMA/VPR/KWM files from every platform variant, the installed DSH page rendering, slot registration, light/dark themes, and in-browser preview for every format. Confirm these with files you are allowed to process and in the **Audio converter** page after installation.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security and data-flow notes are in [SECURITY.md](SECURITY.md).
+
+## License
+
+Plugin code is MIT. The bundled FFmpeg binary is GPL-licensed; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and `bin/FFmpeg-LICENSE.txt`.
